@@ -1,4 +1,4 @@
-/* Moje Finanse 5.9.8 — symulator podwyżki z legalnym wariantem PPK */
+/* Moje Finanse 5.9.9 — symulator podwyżki z poprawnym PPK z danych Etatu */
 (function(){
 const G=id=>document.getElementById(id),num=v=>+v||0,PLN=v=>F(num(v));
 const FULL=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
@@ -102,6 +102,8 @@ function render24(preset){
  let ppkOn=num(alt.ppkEmpPct)>0||num(alt.ppkErPct)>0;
  let ppkStatus=ppkOn?('PPK: Ty '+num(alt.ppkEmpPct).toFixed(1).replace('.',',')+'% • firma '+num(alt.ppkErPct).toFixed(1).replace('.',',')+'%'):'PPK: wyłączone';
  let inputLabel=mode==='target'?'Docelowe brutto':(mode==='percent'?'Podwyżka procentowa':'Podwyżka brutto');
+ let shownEmp=ppkScenario==='salary'?num(alt.ppkEmpPct):ppkEmpScenario;
+ let shownEr=ppkScenario==='salary'?num(alt.ppkErPct):ppkErScenario;
 
  let body=`<div class="raiseBody46" style="${collapsed?'display:none':''}">
    <div class="raiseControls24 raiseControlsNew24">
@@ -122,10 +124,10 @@ function render24(preset){
        </select>
      </label>
      <label class="${ppkScenario==='custom'?'':'disabled'}">PPK Ty %
-       <input id="raisePpkEmpScenario24" type="number" min="0" max="4" step="0.1" value="${ppkEmpScenario}" ${ppkScenario==='custom'?'':'disabled'}>
+       <input id="raisePpkEmpScenario24" type="number" min="0" max="4" step="0.1" value="${shownEmp}" ${ppkScenario==='custom'?'':'disabled'}>
      </label>
      <label class="${ppkScenario==='custom'?'':'disabled'}">PPK firma %
-       <input id="raisePpkErScenario24" type="number" min="1.5" max="4" step="0.1" value="${ppkErScenario}" ${ppkScenario==='custom'?'':'disabled'}>
+       <input id="raisePpkErScenario24" type="number" min="1.5" max="4" step="0.1" value="${shownEr}" ${ppkScenario==='custom'?'':'disabled'}>
      </label>
      <small>Pracownik: 0% albo 0,5–4%; wartości poniżej 2% tylko przy spełnieniu warunku dochodowego. Firma: 1,5–4%.</small>
    </div>
