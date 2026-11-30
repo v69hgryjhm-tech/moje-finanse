@@ -1,4 +1,4 @@
-/* Moje Finanse 5.9.3 — czytelniejszy symulator podwyżki */
+/* Moje Finanse 5.9.5 — uniwersalne PPK w symulatorze podwyżki */
 (function(){
 const G=id=>document.getElementById(id),num=v=>+v||0,PLN=v=>F(num(v));
 const FULL=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
@@ -17,17 +17,21 @@ function raiseFor(mode,value,target,gross){
   if(mode==='target')return Math.max(0,num(target)-gross);
   return Math.max(0,num(value));
 }
+function ppkPct(row,key){
+  const v=row?.[key];
+  return v==null?0:Math.max(0,num(v));
+}
 function simulate(rs,start,mode,value,target){
   let cum=0,base=[],alt=[];
   for(let i=0;i<12;i++){
-    let ep=num(rs[i]?.ppkEmpPct||2),er=num(rs[i]?.ppkErPct||1.5),g=num(rs[i]?.g),b=fg(g,cum,ep,er);
-    base.push({...b,i,g});cum+=b.base
+    let ep=ppkPct(rs[i],'ppkEmpPct'),er=ppkPct(rs[i],'ppkErPct'),g=num(rs[i]?.g),b=fg(g,cum,ep,er);
+    base.push({...b,i,g,ppkEmpPct:ep,ppkErPct:er});cum+=b.base
   }
   cum=0;
   for(let i=0;i<12;i++){
-    let ep=num(rs[i]?.ppkEmpPct||2),er=num(rs[i]?.ppkErPct||1.5),g0=num(rs[i]?.g),
+    let ep=ppkPct(rs[i],'ppkEmpPct'),er=ppkPct(rs[i],'ppkErPct'),g0=num(rs[i]?.g),
         add=i>=start?raiseFor(mode,value,target,g0):0,g=Math.max(0,g0+add),a=fg(g,cum,ep,er);
-    alt.push({...a,i,g,add});cum+=a.base
+    alt.push({...a,i,g,add,ppkEmpPct:ep,ppkErPct:er});cum+=a.base
   }
   return{base,alt}
 }
@@ -66,6 +70,8 @@ function render24(preset){
      displayValue=controlValue(mode,value,target);
 
  let thresholdText=tAlt<0?'Bez wejścia w 32% na samym etacie':('32% od '+FULL[tAlt]+(tBase>=0&&tAlt<tBase?' (wcześniej niż obecnie)':''));
+ let ppkOn=num(alt.ppkEmpPct)>0||num(alt.ppkErPct)>0;
+ let ppkStatus=ppkOn?('PPK: Ty '+num(alt.ppkEmpPct).toFixed(1).replace('.',',')+'% • firma '+num(alt.ppkErPct).toFixed(1).replace('.',',')+'%'):'PPK: wyłączone';
  let inputLabel=mode==='target'?'Docelowe brutto':(mode==='percent'?'Podwyżka procentowa':'Podwyżka brutto');
  let body=`<div class="raiseBody46" style="${collapsed?'display:none':''}">
    <div class="raiseControls24 raiseControlsNew24">
@@ -74,7 +80,7 @@ function render24(preset){
        <option value="percent" ${mode==='percent'?'selected':''}>procent</option>
        <option value="target" ${mode==='target'?'selected':''}>docelowe brutto</option>
      </select></label>
-     <label>${inputLabel}<div class="raiseInputWrap24"><input id="raiseValue24" type="number" step="${mode==='percent'?'0.5':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div></label>
+     <label>${inputLabel}<div class="raiseInputWrap24"><input id="raiseValue24" type="number" min="0" inputmode="decimal" step="${mode==='percent'?'0.1':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div></label>
      <label>Od miesiąca<select id="raiseMonth24">${FULL.map((m,i)=>`<option value="${i}" ${i===start?'selected':''}>${m}</option>`).join('')}</select></label>
    </div>
 
@@ -82,7 +88,7 @@ function render24(preset){
      <div class="raiseHeadline24">
        <small>NOWE WYNAGRODZENIE</small>
        <strong>${PLN(alt.g)} brutto</strong>
-       <span>${PLN(alt.net)} netto <b>↑ +${PLN(delta)} / mies.</b></span>
+       <span>${PLN(alt.net)} netto <b>↑ +${PLN(delta)} / mies.</b></span><small class="raisePpkStatus24">${ppkStatus}</small>
      </div>
      <div class="raiseImpact24">
        <div><small>DO KOŃCA ROKU</small><b class="green">+${PLN(toYear)}</b></div>
@@ -116,7 +122,7 @@ function render24(preset){
 function bind24(){
  const mode=G('raiseMode24'),val=G('raiseValue24'),month=G('raiseMonth24');
  if(mode)mode.onchange=()=>{ensure();S.finance.raiseMode=mode.value;if(mode.value==='target'&&!num(S.finance.raiseTargetGross)){let rs=rows();let i=num(S.finance.raiseStartMonth),g=num(rs[i]?.g);S.finance.raiseTargetGross=g+num(S.finance.raiseValue||500)}save();render24()};
- if(val){val.oninput=()=>{clearTimeout(window.__raise24t);window.__raise24t=setTimeout(saveRaise24,180)};val.onchange=saveRaise24}
+ if(val){val.oninput=()=>{if(Number(val.value)<0)val.value=0;clearTimeout(window.__raise24t);window.__raise24t=setTimeout(saveRaise24,180)};val.onkeydown=e=>{if(['e','E','+','-'].includes(e.key))e.preventDefault()};val.onchange=saveRaise24}
  if(month)month.onchange=saveRaise24
 }
 window.renderRaise24=render24;
