@@ -1,4 +1,4 @@
-/* Moje Finanse 4.1 — pełne sterowanie kadrami, absencjami i dodatkami */
+/* Moje Finanse 4.1.1 — kadry z poprawnym łącznym PPK */
 (function(){
 'use strict';
 const G=id=>document.getElementById(id),N=v=>+v||0,R2=v=>Math.round((N(v)+Number.EPSILON)*100)/100;
@@ -21,13 +21,22 @@ function controls(y,i,row,sourceGross){
  let modelGross=R2(Math.max(0,baseline-healthLoss-sickRegularLoss-careRegularLoss-unpaidLoss+sickPay+carePay+vacPay+ot50+ot100+night));
  return{wd,hours,baseline,bonusGross,bonusOn,vac,sick,sickWork,sickPct,care,carePct,unpaid,vacDaily,vacFullDaily,vacPay,sickDaily,sickPay,careDaily,carePay,regularDaily,healthLoss,sickRegularLoss,careRegularLoss,unpaidLoss,ot50,ot100,night,modelGross,delta:R2(modelGross-baseline)}
 }
+function ppkTotal37(raw,lastEmp=2,lastEr=1.5){
+ let enabled=raw?.ppkEnabled;
+ if(enabled==null)enabled=!(raw?.ppkEmployeePct!=null&&N(raw.ppkEmployeePct)===0&&raw?.ppkEmployerPct!=null&&N(raw.ppkEmployerPct)===0);
+ if(!enabled)return{emp:0,er:0};
+ let base=raw?.ppkEmployeeBasePct!=null?Math.max(.5,Math.min(2,N(raw.ppkEmployeeBasePct))):2;
+ let extra=raw?.ppkEmployeeAdditionalPct!=null?Math.max(0,Math.min(2,N(raw.ppkEmployeeAdditionalPct))):(raw?.ppkEmployeePct!=null?Math.max(0,Math.min(2,N(raw.ppkEmployeePct))):Math.max(0,Math.min(2,lastEmp-2)));
+ let er=raw?.ppkEmployerPct!=null?Math.max(0,Math.min(4,N(raw.ppkEmployerPct))):lastEr;
+ return{emp:Math.max(0,Math.min(4,base+extra)),er}
+}
 function sal41(){
  clearPayrollCache37();
  if(!baseSal)return{rows:[],avg:0,count:0,last:-1};
- let base=baseSal(),cum=0,lastEmp=N(S.settings?.ppkEmp)||2,lastEr=N(S.settings?.ppkEr)||1.5,yr=S.years?.[String(S.selectedYear)]?.salary||[];
+ let base=baseSal(),cum=0,lastEmp=2,lastEr=1.5,yr=S.years?.[String(S.selectedYear)]?.salary||[];
  let prev=prevRows(S.selectedYear,0,1)[0],lastGross=prev?(N(prev.r.baseGross)||grossSnapshot(prev.y,prev.m)):0;
  let rows=base.rows.map((r,i)=>{
-  let raw=yr[i]||{},actual=!!r.actual,emp=raw.ppkEmployeePct!=null?N(raw.ppkEmployeePct):lastEmp,er=raw.ppkEmployerPct!=null?N(raw.ppkEmployerPct):lastEr;
+  let raw=yr[i]||{},actual=!!r.actual,ppk=ppkTotal37(raw,lastEmp,lastEr),emp=ppk.emp,er=ppk.er;
   if(actual){
    lastEmp=emp;lastEr=er;
    let observedGross=N(raw.baseGross)||N(r.g);
@@ -53,7 +62,7 @@ window.renderSalaryLocal37=renderSalaryLocal37;
 window.toggleSalaryMonth45=function(i){let r=Y().salary[i];r.uiCollapsed=!r.uiCollapsed;save();let card=document.querySelectorAll('#months .month')[i];if(card){card.classList.toggle('salaryCollapsed45',!!r.uiCollapsed);let cb=card.querySelector('.collapseSalary45');if(cb)cb.textContent=r.uiCollapsed?'▾ Rozwiń':'▴ Zwiń'}else renderSalaryLocal37()};
 window.sal=sal41;
 window.savePayroll37=function(i){let r=Y().salary[i],c=ensure(),val=id=>G(id)?.value;r.baseGross=val('bg37_'+i)===''?null:N(val('bg37_'+i));r.healthBonusEligible=!!G('hb37_'+i)?.checked;r.healthBonusGross=N(val('hbg37_'+i))||639.74;r.nominalWorkDays=Math.max(1,N(val('wd37_'+i))||workdays(S.selectedYear,i));r.nominalHours=Math.max(1,N(val('nh37_'+i))||r.nominalWorkDays*8);r.variableGrossForVacation=val('vg37_'+i)===''?null:N(val('vg37_'+i));r.vacationDays=Math.max(0,N(val('vac37_'+i)));r.sickDays=Math.max(0,N(val('sick37_'+i)));r.sickWorkDays=Math.max(0,N(val('sw37_'+i)));r.sickPct=Math.max(0,Math.min(100,N(val('sp37_'+i))||80));r.careDays=Math.max(0,N(val('care37_'+i)));r.carePct=Math.max(0,Math.min(100,N(val('cp37_'+i))||80));r.unpaidDays=Math.max(0,N(val('up37_'+i)));r.overtime50=Math.max(0,N(val('ot5037_'+i)));r.overtime100=Math.max(0,N(val('ot10037_'+i)));r.nightHours=Math.max(0,N(val('night37_'+i)));r.nightAddGross=Math.max(0,N(val('nightAdd37_'+i)));c.healthBonusGross=r.healthBonusGross;save();renderSalaryLocal37()};
-window.copyPayroll37=function(i){if(i<=0)return alert('Brak poprzedniego miesiąca w tym roku.');let a=Y().salary[i-1],b=Y().salary[i];['baseGross','healthBonusEligible','healthBonusGross','nominalWorkDays','nominalHours','nightAddGross','ppkEmployeePct','ppkEmployerPct'].forEach(k=>{if(a[k]!=null)b[k]=a[k]});save();renderSalaryLocal37()};
+window.copyPayroll37=function(i){if(i<=0)return alert('Brak poprzedniego miesiąca w tym roku.');let a=Y().salary[i-1],b=Y().salary[i];['baseGross','healthBonusEligible','healthBonusGross','nominalWorkDays','nominalHours','nightAddGross','ppkEnabled','ppkEmployeeBasePct','ppkEmployeeAdditionalPct','ppkEmployeePct','ppkEmployerPct'].forEach(k=>{if(a[k]!=null)b[k]=a[k]});save();renderSalaryLocal37()};
 window.renderPayroll37=render;
 const oldRender=window.render;if(typeof oldRender==='function'&&!oldRender.__pay41){let fn=function(){oldRender();render()};fn.__pay41=true;window.render=fn}
 const oldShow=window.show;if(typeof oldShow==='function'&&!oldShow.__pay41){let fn=function(v){oldShow(v);if(v==='salary')render()};fn.__pay41=true;window.show=fn}
