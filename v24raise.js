@@ -1,4 +1,4 @@
-/* Moje Finanse 5.9.7 — symulator podwyżki; PPK wyłącznie z danych Etatu */
+/* Moje Finanse 5.9.8 — symulator podwyżki z legalnym wariantem PPK */
 (function(){
 const G=id=>document.getElementById(id),num=v=>+v||0,PLN=v=>F(num(v));
 const FULL=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
@@ -11,6 +11,9 @@ function ensure(){
   if(!S.finance.raiseMode)S.finance.raiseMode='amount';
   if(S.finance.raiseValue==null)S.finance.raiseValue=S.finance.raiseGross||500;
   if(S.finance.raiseTargetGross==null)S.finance.raiseTargetGross=0;
+  if(!S.finance.raisePpkScenario)S.finance.raisePpkScenario='salary';
+  if(S.finance.raisePpkEmpScenario==null)S.finance.raisePpkEmpScenario=2;
+  if(S.finance.raisePpkErScenario==null)S.finance.raisePpkErScenario=1.5;
 }
 function rows(preset){return preset?.rows?preset.rows.map((r,i)=>({...r,i})):(typeof sal==='function'?sal().rows.map((r,i)=>({...r,i})):[])}
 function raiseFor(mode,value,target,gross){
@@ -22,17 +25,28 @@ function ppkPct(row,key){
   const v=row?.[key];
   return v==null?0:Math.max(0,num(v));
 }
-function simulate(rs,start,mode,value,target){
+function scenarioPpk(row,scenario,emp,er){
+  if(scenario==='off')return{ep:0,er:0};
+  if(scenario==='custom'){
+    let e=Math.max(0,Math.min(4,num(emp))),r=Math.max(0,Math.min(4,num(er)));
+    if(e>0&&e<0.5)e=0.5;
+    if(e===0)return{ep:0,er:0};
+    if(r>0&&r<1.5)r=1.5;
+    return{ep:e,er:r};
+  }
+  return{ep:ppkPct(row,'ppkEmpPct'),er:ppkPct(row,'ppkErPct')};
+}
+function simulate(rs,start,mode,value,target,scenario='salary',emp=0,er=0){
   let cum=0,base=[],alt=[];
   for(let i=0;i<12;i++){
-    let ep=ppkPct(rs[i],'ppkEmpPct'),er=ppkPct(rs[i],'ppkErPct'),g=num(rs[i]?.g),b=fg(g,cum,ep,er,i);
-    base.push({...b,i,g,ppkEmpPct:ep,ppkErPct:er});cum+=b.base
+    let p=scenarioPpk(rs[i],scenario,emp,er),g=num(rs[i]?.g),b=fg(g,cum,p.ep,p.er,i);
+    base.push({...b,i,g,ppkEmpPct:p.ep,ppkErPct:p.er});cum+=b.base
   }
   cum=0;
   for(let i=0;i<12;i++){
-    let ep=ppkPct(rs[i],'ppkEmpPct'),er=ppkPct(rs[i],'ppkErPct'),g0=num(rs[i]?.g),
-        add=i>=start?raiseFor(mode,value,target,g0):0,g=Math.max(0,g0+add),a=fg(g,cum,ep,er,i);
-    alt.push({...a,i,g,add,ppkEmpPct:ep,ppkErPct:er});cum+=a.base
+    let p=scenarioPpk(rs[i],scenario,emp,er),g0=num(rs[i]?.g),
+        add=i>=start?raiseFor(mode,value,target,g0):0,g=Math.max(0,g0+add),a=fg(g,cum,p.ep,p.er,i);
+    alt.push({...a,i,g,add,ppkEmpPct:p.ep,ppkErPct:p.er});cum+=a.base
   }
   return{base,alt}
 }
@@ -43,12 +57,12 @@ function thresholdMonth(arr){
 }
 function controlValue(mode,value,target){return mode==='target'?target:value}
 function modeSuffix(mode){return mode==='percent'?'%':'zł'}
-function compareScenarios(rs,start,mode,value,target){
+function compareScenarios(rs,start,mode,value,target,scenario,emp,er){
   if(mode==='target'){
     const base=num(rs[start]?.g),delta=Math.max(0,num(target)-base);
     const vals=[.75,1,1.5].map(k=>base+delta*k);
     return vals.map(v=>{
-      const s=simulate(rs,start,'target',0,v);
+      const s=simulate(rs,start,'target',0,v,scenario,emp,er);
       const d=s.alt[start].net-s.base[start].net;
       const y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
       return{mode:'target',v,d,y,label:PLN(v)+' brutto'}
@@ -57,7 +71,7 @@ function compareScenarios(rs,start,mode,value,target){
   const baseVal=Math.max(mode==='percent'?0.1:50,num(value)||0);
   const vals=[.75,1,1.5].map(k=>Math.round(baseVal*k*(mode==='percent'?10:1))/(mode==='percent'?10:1));
   return vals.map(v=>{
-    const s=simulate(rs,start,mode,v,0);
+    const s=simulate(rs,start,mode,v,0,scenario,emp,er);
     const d=s.alt[start].net-s.base[start].net;
     const y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
     return{mode,v,d,y,label:mode==='percent'?v.toFixed(1).replace('.',',')+'%':('+'+PLN(v)+' brutto')}
@@ -69,7 +83,10 @@ function render24(preset){
  let rs=rows(preset);if(!rs.length)return;ensure();
  let start=Math.max(0,Math.min(11,num(S.finance.raiseStartMonth))),
      mode=S.finance.raiseMode||'amount',value=num(S.finance.raiseValue),target=num(S.finance.raiseTargetGross),
-     sim=simulate(rs,start,mode,value,target),full=simulate(rs,0,mode,value,target),
+     ppkScenario=S.finance.raisePpkScenario||'salary',
+     ppkEmpScenario=num(S.finance.raisePpkEmpScenario),ppkErScenario=num(S.finance.raisePpkErScenario),
+     sim=simulate(rs,start,mode,value,target,ppkScenario,ppkEmpScenario,ppkErScenario),
+     full=simulate(rs,0,mode,value,target,ppkScenario,ppkEmpScenario,ppkErScenario),
      base=sim.base[start],alt=sim.alt[start],delta=alt.net-base.net,
      toYear=sim.alt.reduce((a,r)=>a+r.net,0)-sim.base.reduce((a,r)=>a+r.net,0),
      fullYear=full.alt.reduce((a,r)=>a+r.net,0)-full.base.reduce((a,r)=>a+r.net,0),
@@ -78,7 +95,7 @@ function render24(preset){
      mx=Math.max(1,...sim.base.map((r,i)=>Math.max(r.net,sim.alt[i].net))),
      collapsed=!!S.finance.raiseCollapsed,
      tBase=thresholdMonth(sim.base),tAlt=thresholdMonth(sim.alt),
-     compare=compareScenarios(rs,start,mode,value,target),
+     compare=compareScenarios(rs,start,mode,value,target,ppkScenario,ppkEmpScenario,ppkErScenario),
      displayValue=controlValue(mode,value,target);
 
  let thresholdText=tAlt<0?'Bez wejścia w 32% na samym etacie':('32% od '+FULL[tAlt]+(tBase>=0&&tAlt<tBase?' (wcześniej niż obecnie)':''));
@@ -95,6 +112,22 @@ function render24(preset){
      </select></label>
      <label>${inputLabel}<div class="raiseInputWrap24"><input id="raiseValue24" type="number" min="0" inputmode="decimal" step="${mode==='percent'?'0.1':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div></label>
      <label>Od miesiąca<select id="raiseMonth24">${FULL.map((m,i)=>`<option value="${i}" ${i===start?'selected':''}>${m}</option>`).join('')}</select></label>
+   </div>
+   <div class="raisePpkScenario24">
+     <label>PPK w tej symulacji
+       <select id="raisePpkScenario24">
+         <option value="salary" ${ppkScenario==='salary'?'selected':''}>jak w danych Etatu</option>
+         <option value="custom" ${ppkScenario==='custom'?'selected':''}>własny wariant</option>
+         <option value="off" ${ppkScenario==='off'?'selected':''}>bez PPK</option>
+       </select>
+     </label>
+     <label class="${ppkScenario==='custom'?'':'disabled'}">PPK Ty %
+       <input id="raisePpkEmpScenario24" type="number" min="0" max="4" step="0.1" value="${ppkEmpScenario}" ${ppkScenario==='custom'?'':'disabled'}>
+     </label>
+     <label class="${ppkScenario==='custom'?'':'disabled'}">PPK firma %
+       <input id="raisePpkErScenario24" type="number" min="1.5" max="4" step="0.1" value="${ppkErScenario}" ${ppkScenario==='custom'?'':'disabled'}>
+     </label>
+     <small>Pracownik: 0% albo 0,5–4%; wartości poniżej 2% tylko przy spełnieniu warunku dochodowego. Firma: 1,5–4%.</small>
    </div>
 
    <div class="raiseMain24">
@@ -139,10 +172,14 @@ function guardNumber(el,max){
  el.onchange=saveRaise24;
 }
 function bind24(){
- const mode=G('raiseMode24'),val=G('raiseValue24'),month=G('raiseMonth24');
+ const mode=G('raiseMode24'),val=G('raiseValue24'),month=G('raiseMonth24'),
+       ppkScenario=G('raisePpkScenario24'),ppkEmp=G('raisePpkEmpScenario24'),ppkEr=G('raisePpkErScenario24');
  if(mode)mode.onchange=()=>{ensure();S.finance.raiseMode=mode.value;if(mode.value==='target'&&!num(S.finance.raiseTargetGross)){let rs=rows();let i=num(S.finance.raiseStartMonth),g=num(rs[i]?.g);S.finance.raiseTargetGross=g+num(S.finance.raiseValue||500)}save();render24()};
  if(month)month.onchange=saveRaise24;
+ if(ppkScenario)ppkScenario.onchange=saveRaise24;
  guardNumber(val);
+ guardNumber(ppkEmp,4);
+ guardNumber(ppkEr,4);
 }
 window.renderRaise24=render24;
 window.toggleRaise24=function(){ensure();S.finance.raiseCollapsed=!S.finance.raiseCollapsed;save();render24()};
@@ -152,6 +189,16 @@ window.saveRaise24=function(){
  S.finance.raiseMode=mode;
  if(mode==='target')S.finance.raiseTargetGross=v;else{S.finance.raiseValue=v;S.finance.raiseGross=mode==='amount'?v:S.finance.raiseGross}
  S.finance.raiseStartMonth=num(G('raiseMonth24')?.value??S.finance.raiseStartMonth);
+ S.finance.raisePpkScenario=G('raisePpkScenario24')?.value||S.finance.raisePpkScenario||'salary';
+ if(G('raisePpkEmpScenario24')){
+   let ep=Math.max(0,Math.min(4,num(G('raisePpkEmpScenario24').value)));
+   if(ep>0&&ep<0.5)ep=0.5;
+   S.finance.raisePpkEmpScenario=ep;
+ }
+ if(G('raisePpkErScenario24')){
+   let er=Math.max(1.5,Math.min(4,num(G('raisePpkErScenario24').value)));
+   S.finance.raisePpkErScenario=er;
+ }
  save();render24()
 };
 window.setRaiseScenario24=function(mode,v){
