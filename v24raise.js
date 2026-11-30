@@ -1,7 +1,8 @@
-/* Moje Finanse 5.9.5 — uniwersalne PPK w symulatorze podwyżki */
+/* Moje Finanse 5.9.6 — uniwersalny symulator podwyżki i PPK */
 (function(){
 const G=id=>document.getElementById(id),num=v=>+v||0,PLN=v=>F(num(v));
 const FULL=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
+
 function ensure(){
   S.finance||={};
   if(S.finance.raiseGross==null)S.finance.raiseGross=500;
@@ -10,6 +11,9 @@ function ensure(){
   if(!S.finance.raiseMode)S.finance.raiseMode='amount';
   if(S.finance.raiseValue==null)S.finance.raiseValue=S.finance.raiseGross||500;
   if(S.finance.raiseTargetGross==null)S.finance.raiseTargetGross=0;
+  if(!S.finance.raisePpkMode)S.finance.raisePpkMode='data';
+  if(S.finance.raisePpkEmpPct==null)S.finance.raisePpkEmpPct=2;
+  if(S.finance.raisePpkErPct==null)S.finance.raisePpkErPct=1.5;
 }
 function rows(preset){return preset?.rows?preset.rows.map((r,i)=>({...r,i})):(typeof sal==='function'?sal().rows.map((r,i)=>({...r,i})):[])}
 function raiseFor(mode,value,target,gross){
@@ -17,21 +21,26 @@ function raiseFor(mode,value,target,gross){
   if(mode==='target')return Math.max(0,num(target)-gross);
   return Math.max(0,num(value));
 }
-function ppkPct(row,key){
+function dataPpk(row,key){
   const v=row?.[key];
   return v==null?0:Math.max(0,num(v));
 }
-function simulate(rs,start,mode,value,target){
+function ppkFor(row,cfg){
+  if(cfg.mode==='off')return{emp:0,er:0};
+  if(cfg.mode==='custom')return{emp:Math.max(0,num(cfg.emp)),er:Math.max(0,num(cfg.er))};
+  return{emp:dataPpk(row,'ppkEmpPct'),er:dataPpk(row,'ppkErPct')};
+}
+function simulate(rs,start,mode,value,target,ppkCfg){
   let cum=0,base=[],alt=[];
   for(let i=0;i<12;i++){
-    let ep=ppkPct(rs[i],'ppkEmpPct'),er=ppkPct(rs[i],'ppkErPct'),g=num(rs[i]?.g),b=fg(g,cum,ep,er);
-    base.push({...b,i,g,ppkEmpPct:ep,ppkErPct:er});cum+=b.base
+    let p=ppkFor(rs[i],ppkCfg),g=num(rs[i]?.g),b=fg(g,cum,p.emp,p.er,i);
+    base.push({...b,i,g,ppkEmpPct:p.emp,ppkErPct:p.er});cum+=b.base
   }
   cum=0;
   for(let i=0;i<12;i++){
-    let ep=ppkPct(rs[i],'ppkEmpPct'),er=ppkPct(rs[i],'ppkErPct'),g0=num(rs[i]?.g),
-        add=i>=start?raiseFor(mode,value,target,g0):0,g=Math.max(0,g0+add),a=fg(g,cum,ep,er);
-    alt.push({...a,i,g,add,ppkEmpPct:ep,ppkErPct:er});cum+=a.base
+    let p=ppkFor(rs[i],ppkCfg),g0=num(rs[i]?.g),
+        add=i>=start?raiseFor(mode,value,target,g0):0,g=Math.max(0,g0+add),a=fg(g,cum,p.emp,p.er,i);
+    alt.push({...a,i,g,add,ppkEmpPct:p.emp,ppkErPct:p.er});cum+=a.base
   }
   return{base,alt}
 }
@@ -40,15 +49,26 @@ function thresholdMonth(arr){
   for(let i=0;i<arr.length;i++){cum+=num(arr[i]?.base);if(cum>120000)return i}
   return -1
 }
-function controlValue(mode,value,target){
-  return mode==='target'?target:value
-}
+function controlValue(mode,value,target){return mode==='target'?target:value}
 function modeSuffix(mode){return mode==='percent'?'%':'zł'}
-function quickCompare(rs){
-  return [300,450,700].map(v=>{
-    const s=simulate(rs,0,'amount',v,0),d=s.alt[0].net-s.base[0].net,
-      y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
-    return {v,d,y}
+function compareScenarios(rs,start,mode,value,target,ppkCfg){
+  if(mode==='target'){
+    const base=num(rs[start]?.g),delta=Math.max(0,num(target)-base);
+    const vals=[.75,1,1.5].map(k=>base+delta*k);
+    return vals.map(v=>{
+      const s=simulate(rs,start,'target',0,v,ppkCfg);
+      const d=s.alt[start].net-s.base[start].net;
+      const y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
+      return{mode:'target',v,d,y,label:PLN(v)+' brutto'}
+    })
+  }
+  const baseVal=Math.max(mode==='percent'?0.1:50,num(value)||0);
+  const vals=[.75,1,1.5].map(k=>Math.round(baseVal*k*(mode==='percent'?10:1))/(mode==='percent'?10:1));
+  return vals.map(v=>{
+    const s=simulate(rs,start,mode,v,0,ppkCfg);
+    const d=s.alt[start].net-s.base[start].net;
+    const y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
+    return{mode,v,d,y,label:mode==='percent'?v.toFixed(1).replace('.',',')+'%':('+'+PLN(v)+' brutto')}
   })
 }
 function render24(preset){
@@ -57,7 +77,8 @@ function render24(preset){
  let rs=rows(preset);if(!rs.length)return;ensure();
  let start=Math.max(0,Math.min(11,num(S.finance.raiseStartMonth))),
      mode=S.finance.raiseMode||'amount',value=num(S.finance.raiseValue),target=num(S.finance.raiseTargetGross),
-     sim=simulate(rs,start,mode,value,target),full=simulate(rs,0,mode,value,target),
+     ppkCfg={mode:S.finance.raisePpkMode||'data',emp:num(S.finance.raisePpkEmpPct),er:num(S.finance.raisePpkErPct)},
+     sim=simulate(rs,start,mode,value,target,ppkCfg),full=simulate(rs,0,mode,value,target,ppkCfg),
      base=sim.base[start],alt=sim.alt[start],delta=alt.net-base.net,
      toYear=sim.alt.reduce((a,r)=>a+r.net,0)-sim.base.reduce((a,r)=>a+r.net,0),
      fullYear=full.alt.reduce((a,r)=>a+r.net,0)-full.base.reduce((a,r)=>a+r.net,0),
@@ -66,13 +87,15 @@ function render24(preset){
      mx=Math.max(1,...sim.base.map((r,i)=>Math.max(r.net,sim.alt[i].net))),
      collapsed=!!S.finance.raiseCollapsed,
      tBase=thresholdMonth(sim.base),tAlt=thresholdMonth(sim.alt),
-     compare=quickCompare(rs),
+     compare=compareScenarios(rs,start,mode,value,target,ppkCfg),
      displayValue=controlValue(mode,value,target);
 
  let thresholdText=tAlt<0?'Bez wejścia w 32% na samym etacie':('32% od '+FULL[tAlt]+(tBase>=0&&tAlt<tBase?' (wcześniej niż obecnie)':''));
  let ppkOn=num(alt.ppkEmpPct)>0||num(alt.ppkErPct)>0;
  let ppkStatus=ppkOn?('PPK: Ty '+num(alt.ppkEmpPct).toFixed(1).replace('.',',')+'% • firma '+num(alt.ppkErPct).toFixed(1).replace('.',',')+'%'):'PPK: wyłączone';
  let inputLabel=mode==='target'?'Docelowe brutto':(mode==='percent'?'Podwyżka procentowa':'Podwyżka brutto');
+ let ppkCustom=ppkCfg.mode==='custom';
+
  let body=`<div class="raiseBody46" style="${collapsed?'display:none':''}">
    <div class="raiseControls24 raiseControlsNew24">
      <label>Tryb<select id="raiseMode24">
@@ -82,6 +105,23 @@ function render24(preset){
      </select></label>
      <label>${inputLabel}<div class="raiseInputWrap24"><input id="raiseValue24" type="number" min="0" inputmode="decimal" step="${mode==='percent'?'0.1':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div></label>
      <label>Od miesiąca<select id="raiseMonth24">${FULL.map((m,i)=>`<option value="${i}" ${i===start?'selected':''}>${m}</option>`).join('')}</select></label>
+   </div>
+
+   <div class="raisePpkControls24">
+     <label>PPK w symulacji
+       <select id="raisePpkMode24">
+         <option value="data" ${ppkCfg.mode==='data'?'selected':''}>z danych etatu</option>
+         <option value="custom" ${ppkCfg.mode==='custom'?'selected':''}>własne procenty</option>
+         <option value="off" ${ppkCfg.mode==='off'?'selected':''}>wyłączone</option>
+       </select>
+     </label>
+     <label class="${ppkCustom?'':'isDisabled'}">PPK Ty %
+       <input id="raisePpkEmp24" type="number" min="0" max="10" step="0.1" value="${ppkCfg.emp}" ${ppkCustom?'':'disabled'}>
+     </label>
+     <label class="${ppkCustom?'':'isDisabled'}">PPK firma %
+       <input id="raisePpkEr24" type="number" min="0" max="10" step="0.1" value="${ppkCfg.er}" ${ppkCustom?'':'disabled'}>
+     </label>
+     <div class="raisePpkHint24">${ppkCfg.mode==='data'?'Używane są procenty zapisane w każdym miesiącu etatu.':ppkCfg.mode==='custom'?'Własne procenty dotyczą całej symulacji.':'Symulacja liczona bez PPK.'}</div>
    </div>
 
    <div class="raiseMain24">
@@ -111,19 +151,28 @@ function render24(preset){
    </div>
 
    <div class="raiseCompare24">
-     <div class="raiseCompareHead24"><b>Szybkie porównanie</b><small>pełne 12 miesięcy</small></div>
-     <div class="raiseCompareGrid24">${compare.map(x=>`<button onclick="setRaisePreset24(${x.v})"><small>+${x.v} zł brutto</small><b>+${PLN(x.d)} / mies.</b><span>+${PLN(x.y)} / rok</span></button>`).join('')}</div>
+     <div class="raiseCompareHead24"><b>Szybkie porównanie</b><small>wokół aktualnego scenariusza</small></div>
+     <div class="raiseCompareGrid24">${compare.map(x=>`<button onclick="setRaiseScenario24('${x.mode}',${x.v})"><small>${x.label}</small><b>+${PLN(x.d)} / mies.</b><span>+${PLN(x.y)} do końca roku</span></button>`).join('')}</div>
    </div>
  </div>`;
 
- box.innerHTML=`<div class="card raiseCard24"><div class="title"><span>Symulator podwyżki <span class="pill">symulacja, bez zmiany danych</span></span><button class="btn" onclick="toggleRaise24()">${collapsed?'▾ Rozwiń':'▴ Zwiń'}</button></div>${collapsed?`<div class="raiseCollapsed46"><span>Scenariusz: <b>${mode==='percent'?displayValue+'%':PLN(displayValue)}</b></span><span>od ${FULL[start]}</span></div>`:''}${body}</div>`;
+ box.innerHTML=`<div class="card raiseCard24"><div class="title"><span>Symulator podwyżki <span class="pill">symulacja, bez zmiany danych</span></span><button class="btn" onclick="toggleRaise24()">${collapsed?'▾ Rozwiń':'▴ Zwiń'}</button></div>${collapsed?`<div class="raiseCollapsed46"><span>Scenariusz: <b>${mode==='percent'?displayValue+'%':PLN(displayValue)}</b></span><span>od ${FULL[start]}</span><span>${ppkStatus}</span></div>`:''}${body}</div>`;
  if(!collapsed)bind24();
 }
+function guardNumber(el,max){
+ if(!el)return;
+ el.onkeydown=e=>{if(['e','E','+','-'].includes(e.key))e.preventDefault()};
+ el.oninput=()=>{let v=Number(el.value);if(v<0)el.value=0;if(max!=null&&v>max)el.value=max;clearTimeout(window.__raise24t);window.__raise24t=setTimeout(saveRaise24,140)};
+ el.onchange=saveRaise24;
+}
 function bind24(){
- const mode=G('raiseMode24'),val=G('raiseValue24'),month=G('raiseMonth24');
+ const mode=G('raiseMode24'),val=G('raiseValue24'),month=G('raiseMonth24'),ppkMode=G('raisePpkMode24'),emp=G('raisePpkEmp24'),er=G('raisePpkEr24');
  if(mode)mode.onchange=()=>{ensure();S.finance.raiseMode=mode.value;if(mode.value==='target'&&!num(S.finance.raiseTargetGross)){let rs=rows();let i=num(S.finance.raiseStartMonth),g=num(rs[i]?.g);S.finance.raiseTargetGross=g+num(S.finance.raiseValue||500)}save();render24()};
- if(val){val.oninput=()=>{if(Number(val.value)<0)val.value=0;clearTimeout(window.__raise24t);window.__raise24t=setTimeout(saveRaise24,180)};val.onkeydown=e=>{if(['e','E','+','-'].includes(e.key))e.preventDefault()};val.onchange=saveRaise24}
- if(month)month.onchange=saveRaise24
+ if(month)month.onchange=saveRaise24;
+ if(ppkMode)ppkMode.onchange=saveRaise24;
+ guardNumber(val);
+ guardNumber(emp,10);
+ guardNumber(er,10);
 }
 window.renderRaise24=render24;
 window.toggleRaise24=function(){ensure();S.finance.raiseCollapsed=!S.finance.raiseCollapsed;save();render24()};
@@ -133,9 +182,16 @@ window.saveRaise24=function(){
  S.finance.raiseMode=mode;
  if(mode==='target')S.finance.raiseTargetGross=v;else{S.finance.raiseValue=v;S.finance.raiseGross=mode==='amount'?v:S.finance.raiseGross}
  S.finance.raiseStartMonth=num(G('raiseMonth24')?.value??S.finance.raiseStartMonth);
+ S.finance.raisePpkMode=G('raisePpkMode24')?.value||S.finance.raisePpkMode||'data';
+ if(G('raisePpkEmp24'))S.finance.raisePpkEmpPct=Math.max(0,Math.min(10,num(G('raisePpkEmp24').value)));
+ if(G('raisePpkEr24'))S.finance.raisePpkErPct=Math.max(0,Math.min(10,num(G('raisePpkEr24').value)));
  save();render24()
 };
-window.setRaisePreset24=function(v){ensure();S.finance.raiseMode='amount';S.finance.raiseValue=v;S.finance.raiseGross=v;save();render24()};
+window.setRaiseScenario24=function(mode,v){
+ ensure();S.finance.raiseMode=mode;
+ if(mode==='target')S.finance.raiseTargetGross=v;else{S.finance.raiseValue=v;if(mode==='amount')S.finance.raiseGross=v}
+ save();render24()
+};
 let style46=document.createElement('style');style46.textContent='.raiseCollapsed46{display:flex;gap:14px;flex-wrap:wrap;color:#6f7b8d;font-size:11px}.raiseCollapsed46 b{color:#1d2b43}.raiseBody46{margin-top:10px}';document.head.appendChild(style46);
 ensure();const prev=window.render;if(typeof prev==='function')window.render=function(){prev();render24()};
 })();
