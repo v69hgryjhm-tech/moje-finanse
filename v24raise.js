@@ -1,4 +1,4 @@
-/* Moje Finanse 6.0.0 — prosty symulator podwyżki */
+/* Moje Finanse 5.9.9 — symulator podwyżki z poprawnym PPK z danych Etatu */
 (function(){
 const G=id=>document.getElementById(id),num=v=>+v||0,PLN=v=>F(num(v));
 const FULL=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
@@ -106,78 +106,60 @@ function render24(preset){
  let shownEr=ppkScenario==='salary'?num(alt.ppkErPct):ppkErScenario;
 
  let body=`<div class="raiseBody46" style="${collapsed?'display:none':''}">
-   <div class="raiseSimpleControls24">
-     <label>Podwyżka
-       <div class="raiseModeLine24">
-         <select id="raiseMode24">
-           <option value="amount" ${mode==='amount'?'selected':''}>kwotowo</option>
-           <option value="percent" ${mode==='percent'?'selected':''}>procentowo</option>
-           <option value="target" ${mode==='target'?'selected':''}>do kwoty brutto</option>
-         </select>
-         <div class="raiseInputWrap24"><input id="raiseValue24" type="number" min="0" inputmode="decimal" step="${mode==='percent'?'0.1':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div>
-       </div>
+   <div class="raiseControls24 raiseControlsNew24">
+     <label>Tryb<select id="raiseMode24">
+       <option value="amount" ${mode==='amount'?'selected':''}>kwota</option>
+       <option value="percent" ${mode==='percent'?'selected':''}>procent</option>
+       <option value="target" ${mode==='target'?'selected':''}>docelowe brutto</option>
+     </select></label>
+     <label>${inputLabel}<div class="raiseInputWrap24"><input id="raiseValue24" type="number" min="0" inputmode="decimal" step="${mode==='percent'?'0.1':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div></label>
+     <label>Od miesiąca<select id="raiseMonth24">${FULL.map((m,i)=>`<option value="${i}" ${i===start?'selected':''}>${m}</option>`).join('')}</select></label>
+   </div>
+   <div class="raisePpkScenario24">
+     <label>PPK w tej symulacji
+       <select id="raisePpkScenario24">
+         <option value="salary" ${ppkScenario==='salary'?'selected':''}>jak w danych Etatu</option>
+         <option value="custom" ${ppkScenario==='custom'?'selected':''}>własny wariant</option>
+         <option value="off" ${ppkScenario==='off'?'selected':''}>bez PPK</option>
+       </select>
      </label>
-     <label>Od kiedy
-       <select id="raiseMonth24">${FULL.map((m,i)=>`<option value="${i}" ${i===start?'selected':''}>${m}</option>`).join('')}</select>
+     <label class="${ppkScenario==='custom'?'':'disabled'}">PPK Ty %
+       <input id="raisePpkEmpScenario24" type="number" min="0" max="4" step="0.1" value="${shownEmp}" ${ppkScenario==='custom'?'':'disabled'}>
      </label>
+     <label class="${ppkScenario==='custom'?'':'disabled'}">PPK firma %
+       <input id="raisePpkErScenario24" type="number" min="1.5" max="4" step="0.1" value="${shownEr}" ${ppkScenario==='custom'?'':'disabled'}>
+     </label>
+     <small>Pracownik: 0% albo 0,5–4%; wartości poniżej 2% tylko przy spełnieniu warunku dochodowego. Firma: 1,5–4%.</small>
    </div>
 
-   <div class="raiseHeroSimple24">
-     <div class="raiseHeroGain24">
-       <small>ZYSK NA RĘKĘ</small>
-       <strong>+${PLN(delta)} <span>/ mies.</span></strong>
-       <p>Nowe netto: <b>${PLN(alt.net)}</b></p>
-     </div>
-     <div class="raiseHeroSalary24">
+   <div class="raiseMain24">
+     <div class="raiseHeadline24">
        <small>NOWE WYNAGRODZENIE</small>
-       <b>${PLN(alt.g)} brutto</b>
-       <span>obecnie ${PLN(base.g)} brutto</span>
+       <strong>${PLN(alt.g)} brutto</strong>
+       <span>${PLN(alt.net)} netto <b>↑ +${PLN(delta)} / mies.</b></span><small class="raisePpkStatus24">${ppkStatus}</small>
+     </div>
+     <div class="raiseImpact24">
+       <div><small>DO KOŃCA ROKU</small><b class="green">+${PLN(toYear)}</b></div>
+       <div><small>PEŁNE 12 MIES.</small><b class="green">+${PLN(fullYear)}</b></div>
+       <div><small>Z PODWYŻKI DO NETTO</small><b>${share.toFixed(1).replace('.',',')}%</b></div>
      </div>
    </div>
 
-   <div class="raiseSummarySimple24">
-     <div><span>Do końca roku</span><b>+${PLN(toYear)}</b></div>
-     <div><span>Pełne 12 miesięcy</span><b>+${PLN(fullYear)}</b></div>
-     <div><span>Z podwyżki zostaje netto</span><b>${share.toFixed(1).replace('.',',')}%</b></div>
-     <div><span>Próg PIT</span><b>${thresholdText}</b></div>
+   <div class="raiseChartHeader24"><div><b>Netto miesiąc po miesiącu</b><small>zielona część = efekt podwyżki</small></div></div>
+   <div class="raiseChart24 raiseStackChart24">${sim.base.map((r,i)=>{
+     const bh=Math.max(2,r.net/mx*105),ah=Math.max(0,(sim.alt[i].net-r.net)/mx*105);
+     return `<div><div class="raiseBars24 stacked"><i class="base" style="height:${bh}px"></i><i class="gain" style="height:${ah}px"></i></div><small>${M[i]}</small></div>`
+   }).join('')}</div>
+   <div class="payLegend23"><span><i class="raiseBaseLegend24"></i>obecne netto</span><span><i class="raiseAltLegend24"></i>efekt podwyżki</span></div>
+
+   <div class="raiseDetails24">
+     <div><small>PPK TY / MIES.</small><b>+${PLN(alt.pe-base.pe)}</b><span>+${PLN((alt.pe-base.pe)*12)} / rok</span></div>
+     <div><small>PPK FIRMA / MIES.</small><b>+${PLN(alt.er-base.er)}</b><span>+${PLN((alt.er-base.er)*12)} / rok</span></div>
+     <div><small>PRÓG PODATKOWY — ETAT</small><b>${thresholdText}</b><span>bez uwzględnienia JDG</span></div>
    </div>
-
-   <details class="raiseAdvanced24">
-     <summary>Ustawienia dodatkowe <span>${ppkStatus}</span></summary>
-     <div class="raiseAdvancedBody24">
-       <div class="raisePpkScenario24">
-         <label>PPK w symulacji
-           <select id="raisePpkScenario24">
-             <option value="salary" ${ppkScenario==='salary'?'selected':''}>jak w danych Etatu</option>
-             <option value="custom" ${ppkScenario==='custom'?'selected':''}>własny wariant</option>
-             <option value="off" ${ppkScenario==='off'?'selected':''}>bez PPK</option>
-           </select>
-         </label>
-         <label class="${ppkScenario==='custom'?'':'disabled'}">PPK Ty %
-           <input id="raisePpkEmpScenario24" type="number" min="0" max="4" step="0.1" value="${shownEmp}" ${ppkScenario==='custom'?'':'disabled'}>
-         </label>
-         <label class="${ppkScenario==='custom'?'':'disabled'}">PPK firma %
-           <input id="raisePpkErScenario24" type="number" min="1.5" max="4" step="0.1" value="${shownEr}" ${ppkScenario==='custom'?'':'disabled'}>
-         </label>
-       </div>
-       <div class="raisePpkImpact24">
-         <span>PPK Ty z podwyżki <b>+${PLN(alt.pe-base.pe)} / mies.</b></span>
-         <span>PPK firma z podwyżki <b>+${PLN(alt.er-base.er)} / mies.</b></span>
-       </div>
-     </div>
-   </details>
-
-   <details class="raiseChartDetails24">
-     <summary>Pokaż miesiąc po miesiącu</summary>
-     <div class="raiseChart24 raiseStackChart24">${sim.base.map((r,i)=>{
-       const bh=Math.max(2,r.net/mx*105),ah=Math.max(0,(sim.alt[i].net-r.net)/mx*105);
-       return `<div><div class="raiseBars24 stacked"><i class="base" style="height:${bh}px"></i><i class="gain" style="height:${ah}px"></i></div><small>${M[i]}</small></div>`
-     }).join('')}</div>
-     <div class="payLegend23"><span><i class="raiseBaseLegend24"></i>obecne netto</span><span><i class="raiseAltLegend24"></i>efekt podwyżki</span></div>
-   </details>
 
    <div class="raiseCompare24">
-     <div class="raiseCompareHead24"><b>Porównaj</b><small>kliknij wariant, aby go ustawić</small></div>
+     <div class="raiseCompareHead24"><b>Szybkie porównanie</b><small>wokół aktualnego scenariusza</small></div>
      <div class="raiseCompareGrid24">${compare.map(x=>`<button onclick="setRaiseScenario24('${x.mode}',${x.v})"><small>${x.label}</small><b>+${PLN(x.d)} / mies.</b><span>+${PLN(x.y)} do końca roku</span></button>`).join('')}</div>
    </div>
  </div>`;
