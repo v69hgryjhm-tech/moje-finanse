@@ -9,7 +9,7 @@ function safe59(name,fn){try{return fn?.()}catch(e){try{console.error('[MF 5.8] 
 function active59(){return document.querySelector('.view.active')?.id||perf.lastView||'home'}
 function activate59(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.nav button[data-v]').forEach(x=>x.classList.toggle('active',x.dataset.v===v));perf.lastView=v;try{scrollTo(0,0)}catch{}}
 function renderLegacyHome59(){perf.fallbacks++;safe59('legacy home details',legacyRender);safe59('home forecast charts',()=>window.renderForecast26?.());safe59('home tax/company',()=>window.renderTaxSuite44?.())}
-function renderHome59(){safe59('Mission Control',()=>window.mfMission57?.render?.());if(G('home')?.classList.contains('showLegacy57'))renderLegacyHome59()}
+function renderHome59(){safe59('Home data',legacyRender);safe59('Home forecast charts',()=>window.renderForecast26?.());safe59('Home tax/company',()=>window.renderTaxSuite44?.());safe59('Mission Control',()=>window.mfMission57?.render?.())}
 function renderSalary59(){safe59('Etat',()=>window.renderSalaryLocal37?.())}
 function renderCompany59(){safe59('Firma',()=>window.company?.(window.comp?.()));safe59('Firma tax summary',()=>window.renderCompanySummary44?.())}
 function renderBusiness59(){
