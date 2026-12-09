@@ -5,24 +5,9 @@ const money=v=>new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN',mi
 const nullable=v=>v==null||v===''?null:+v;
 const r2=v=>Math.round((num(v)+Number.EPSILON)*100)/100;
 const rpln=v=>Math.round(num(v));
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,num(v)));
-function ppkEnabledFor(row,def=true){
-  if(row?.ppkEnabled!=null)return !!row.ppkEnabled;
-  if(row?.ppkEmployeeBasePct!=null||row?.ppkEmployeeAdditionalPct!=null)return true;
-  if(row?.ppkEmployeePct!=null||row?.ppkEmployerPct!=null)return !(num(row.ppkEmployeePct)===0&&num(row.ppkEmployerPct)===0);
-  return def;
-}
-function ppkBaseFor(row,def=2){return row?.ppkEmployeeBasePct!=null?clamp(row.ppkEmployeeBasePct,.5,2):clamp(def,.5,2)}
-function ppkAdditionalFor(row,def=0){
-  if(row?.ppkEmployeeAdditionalPct!=null)return clamp(row.ppkEmployeeAdditionalPct,0,2);
-  if(row?.ppkEmployeePct!=null)return clamp(row.ppkEmployeePct,0,2);
-  return clamp(def,0,2);
-}
-function ppkEmployerFor(row,def=1.5){return row?.ppkEmployerPct!=null?clamp(row.ppkEmployerPct,0,4):clamp(def,0,4)}
-function ppkState(row,defaults={enabled:true,base:2,extra:0,er:1.5}){
-  const enabled=ppkEnabledFor(row,defaults.enabled),base=ppkBaseFor(row,defaults.base),extra=ppkAdditionalFor(row,defaults.extra),er=ppkEmployerFor(row,defaults.er);
-  return{enabled,base,extra,empTotal:enabled?clamp(base+extra,0,4):0,erTotal:enabled?er:0,er};
-}
+const legacyEmp=()=>S.settings?.ppkEmp!=null?Math.max(0,num(S.settings.ppkEmp)):2;
+const legacyEr=()=>S.settings?.ppkEr!=null?Math.max(0,num(S.settings.ppkEr)):1.5;
+function pctFor(row,key,def){return row&&row[key]!=null?Math.max(0,num(row[key])):def}
 function rawTax(base){let t=num(S.settings.threshold)||120000;return base<=t?base*.12:t*.12+(base-t)*.32}
 function pitAdvance(prevBase,monthBase,monthIndex){
   let annualReduction=Math.max(0,num(S.settings.reduction));
@@ -31,7 +16,7 @@ function pitAdvance(prevBase,monthBase,monthIndex){
   let currDue=rpln(Math.max(0,rawTax(prevBase+monthBase)-monthlyReduction*(monthIndex+1)));
   return Math.max(0,currDue-prevDue);
 }
-function fg35(g,prevBase,empPct=2,erPct=1.5,monthIndex=0){
+function fg35(g,prevBase,empPct=legacyEmp(),erPct=legacyEr(),monthIndex=0){
   g=r2(g);
   let ep=Math.max(0,num(empPct)),rp=Math.max(0,num(erPct));
   // Składki pracownika są liczone i zaokrąglane osobno jak na liście płac.
@@ -49,7 +34,7 @@ function fg35(g,prevBase,empPct=2,erPct=1.5,monthIndex=0){
   let net=r2(Math.max(0,netBeforePpk-pe));
   return{g,net,netBeforePpk,base,pe,er,pit,ppkEmpPct:ep,ppkErPct:rp,pension,disability,sickness,social,healthBase,health,kup};
 }
-function fn35(net,prevBase,empPct=2,erPct=1.5,monthIndex=0){
+function fn35(net,prevBase,empPct=legacyEmp(),erPct=legacyEr(),monthIndex=0){
   net=r2(net);
   if(!net)return fg35(0,prevBase,empPct,erPct,monthIndex);
   let lo=0,hi=net*2.8+5000,best=null;
@@ -91,8 +76,8 @@ function renderSummary35(p){
 }
 function months35(p){
   let a=Y().salary,root=G('months');if(!root)return;
-  root.innerHTML=p.rows.map((r,i)=>{let m=a[i],locked=m.locked,ps=ppkState(m,{enabled:r.ppkEnabled!==false,base:r.ppkEmployeeBasePct||2,extra:r.ppkEmployeeAdditionalPct||0,er:r.ppkErPct||1.5}),cls=r.actual?'actualMonth28':'forecastMonth28';
-    return `<div class="month ppkMonth27 ${cls}"><div class="mh"><b>${M[i]} ${S.selectedYear}</b><div><span class="status ${r.actual?'actual':''}">${r.actual?'wpisana':'PROGNOZA'}</span> <button class="lock" onclick="toggleS(${i})">${locked?'🔒 Edytuj':'🔓 Zablokuj'}</button></div></div><div class="fields ppkFields27"><label>NETTO NA KONTO (po PPK)<input id="n${i}" type="number" step="0.01" value="${r.actual?num(m.net):r.n.toFixed(2)}" ${locked?'readonly':''}></label><label>Premia NETTO<input id="b${i}" type="number" step="0.01" value="${r.actual?num(m.bonus):0}" ${locked?'readonly':''}></label><label class="ppkToggle27"><input id="ppkon${i}" type="checkbox" ${ps.enabled?'checked':''} ${locked?'disabled':''}> PPK włączone</label><label>PPK Ty podstawowe %<input id="ppb${i}" type="number" step="0.1" min="0.5" max="2" value="${ps.base}" ${locked||!ps.enabled?'readonly':''}></label><label>PPK Ty dodatkowe %<input id="ppe${i}" type="number" step="0.1" min="0" max="2" value="${ps.extra}" ${locked||!ps.enabled?'readonly':''}></label><label>PPK firma %<input id="ppr${i}" type="number" step="0.1" min="0" max="4" value="${ps.er}" ${locked||!ps.enabled?'readonly':''}></label><label>BRUTTO est.<input readonly value="${r.g.toFixed(2)}"></label></div><div class="ppkApplied27"><span>${r.actual?'Rozliczenie miesiąca':'PPK użyte w prognozie'}</span><b>Netto przed PPK ${money(r.netBeforePpk)} − PPK Ty ${money(r.pe)} = na konto ${money(r.net)}</b><small>PPK Ty ${r.ppkEmpPct.toFixed(2)}% = ${r.ppkEmployeeBasePct.toFixed(2)}% podstawowe + ${r.ppkEmployeeAdditionalPct.toFixed(2)}% dodatkowe • PPK firma ${r.ppkErPct.toFixed(2)}% = ${money(r.er)} • ZUS ${money(r.social)} • zdrowotna ${money(r.health)} • PIT ${money(r.pit)}</small></div><small>${r.actual?'Dane rzeczywiste':'Prognoza — poza sumą faktyczną'} • podstawa PIT miesiąca ${money(r.base)} • narastająco ${money(r.y)} • KUP ${money(r.kup)}</small>${locked?'':`<div class="actions"><button class="btn primary" onclick="saveS(${i})">Zapisz miesiąc</button></div>`}</div>`}).join('');
+  root.innerHTML=p.rows.map((r,i)=>{let m=a[i],locked=m.locked,emp=pctFor(m,'ppkEmployeePct',r.ppkEmpPct),er=pctFor(m,'ppkEmployerPct',r.ppkErPct),cls=r.actual?'actualMonth28':'forecastMonth28';
+    return `<div class="month ppkMonth27 ${cls}"><div class="mh"><b>${M[i]} ${S.selectedYear}</b><div><span class="status ${r.actual?'actual':''}">${r.actual?'wpisana':'PROGNOZA'}</span> <button class="lock" onclick="toggleS(${i})">${locked?'🔒 Edytuj':'🔓 Zablokuj'}</button></div></div><div class="fields ppkFields27"><label>NETTO NA KONTO (po PPK)<input id="n${i}" type="number" step="0.01" value="${r.actual?num(m.net):r.n.toFixed(2)}" ${locked?'readonly':''}></label><label>Premia NETTO<input id="b${i}" type="number" step="0.01" value="${r.actual?num(m.bonus):0}" ${locked?'readonly':''}></label><label>PPK Ty %<input id="ppe${i}" type="number" step="0.1" min="0" max="10" value="${emp}" ${locked?'readonly':''}></label><label>PPK firma %<input id="ppr${i}" type="number" step="0.1" min="0" max="10" value="${er}" ${locked?'readonly':''}></label><label>BRUTTO est.<input readonly value="${r.g.toFixed(2)}"></label></div><div class="ppkApplied27"><span>${r.actual?'Rozliczenie miesiąca':'PPK użyte w prognozie'}</span><b>Netto przed PPK ${money(r.netBeforePpk)} − PPK Ty ${money(r.pe)} = na konto ${money(r.net)}</b><small>ZUS ${money(r.social)} • zdrowotna ${money(r.health)} • PIT ${money(r.pit)} • PPK firma ${r.ppkErPct.toFixed(2)}% = ${money(r.er)}</small></div><small>${r.actual?'Dane rzeczywiste':'Prognoza — poza sumą faktyczną'} • podstawa PIT miesiąca ${money(r.base)} • narastająco ${money(r.y)} • KUP ${money(r.kup)}</small>${locked?'':`<div class="actions"><button class="btn primary" onclick="saveS(${i})">Zapisz miesiąc</button></div>`}</div>`}).join('');
   let card=root.closest('.card'),info=card?.querySelector('.ppkInfo27');if(!info&&card){info=document.createElement('div');info.className='ppkInfo27';root.before(info)}
   if(info)info.innerHTML='<b>NETTO oznacza kwotę, która faktycznie wpłynęła na konto — już po potrąceniu PPK pracownika.</b><span>Wyliczenie brutto uwzględnia osobne zaokrąglenia składek ZUS do groszy, zdrowotnej do groszy, podstawy PIT do pełnych złotych i zaliczki PIT do pełnych złotych — tak jak na liście płac.</span>';
 }
@@ -102,20 +87,6 @@ function renderPpk35(p){
   box.innerHTML=`<div class="card"><div class="title">PPK narastająco <span class="pill">fakt vs prognoza</span></div><div class="salaryKpis28"><div><small>WPŁACONO — TY</small><b>${money(act.pe)}</b></div><div><small>WPŁACONO — FIRMA</small><b>${money(act.er)}</b></div><div><small>RAZEM RZECZYWISTE</small><b class="green">${money(act.pe+act.er)}</b></div><div><small>PROGNOZA DALSZYCH WPŁAT</small><b>${money(fc.pe+fc.er)}</b></div></div><div class="ppkBars28">${p.rows.map(r=>`<div class="${r.actual?'':'forecast'}"><i style="height:${Math.max(3,(num(r.pe)+num(r.er))/allMax*80)}px"></i><small>${M[r.i]}</small></div>`).join('')}</div><div class="legend"><span>pełne = rzeczywiste</span><span>przerywane = prognoza</span></div></div>`;
 }
 function cleanSettings35(){['ppkEmp','ppkEr'].forEach(id=>{let l=G(id)?.closest('label');if(l)l.style.display='none'});let card=G('threshold')?.closest('.card');if(card){let t=card.querySelector('.title');if(t)t.textContent='Etat / podatki'}}
-function migratePpkModel35(){
-  S.finance||={};
-  if(S.finance.ppkSplitModel202611)return;
-  Object.values(S.years||{}).forEach(y=>(y.salary||[]).forEach(r=>{
-    if(r.ppkEmployeeBasePct==null)r.ppkEmployeeBasePct=2;
-    if(r.ppkEmployeeAdditionalPct==null&&r.ppkEmployeePct!=null)r.ppkEmployeeAdditionalPct=clamp(r.ppkEmployeePct,0,2);
-    if(r.ppkEmployeeAdditionalPct==null)r.ppkEmployeeAdditionalPct=0;
-    if(r.ppkEnabled==null)r.ppkEnabled=!(r.ppkEmployeePct!=null&&num(r.ppkEmployeePct)===0&&r.ppkEmployerPct!=null&&num(r.ppkEmployerPct)===0);
-    if(r.ppkEmployerPct==null)r.ppkEmployerPct=r.ppkEnabled?1.5:0;
-    r.ppkEmployeePct=r.ppkEnabled?clamp(num(r.ppkEmployeeBasePct)+num(r.ppkEmployeeAdditionalPct),0,4):0;
-  }));
-  S.finance.ppkSplitModel202611=true;
-  if(typeof save==='function')save();
-}
 function ensurePayrollProfile35(){
   S.finance||={};
   if(!S.finance.payrollProfile202607){
@@ -126,8 +97,8 @@ function ensurePayrollProfile35(){
   }
 }
 window.fg=fg35;window.fn=fn35;window.sal=sal35;window.months=months35;
-window.saveS=function(i){let r=Y().salary[i];r.net=G('n'+i).value===''?null:+G('n'+i).value;r.bonus=G('b'+i).value===''?null:+G('b'+i).value;r.ppkEnabled=!!G('ppkon'+i)?.checked;r.ppkEmployeeBasePct=r.ppkEnabled?clamp(G('ppb'+i)?.value,.5,2):0;r.ppkEmployeeAdditionalPct=r.ppkEnabled?clamp(G('ppe'+i)?.value,0,2):0;r.ppkEmployerPct=r.ppkEnabled?clamp(G('ppr'+i)?.value,0,4):0;r.ppkEmployeePct=r.ppkEnabled?clamp(r.ppkEmployeeBasePct+r.ppkEmployeeAdditionalPct,0,4):0;delete r.ppkEmployee;delete r.ppkEmployer;r.locked=true;save();window.renderSalaryLocal37?.()||render()};
-function apply35(preset){try{migratePpkModel35();ensurePayrollProfile35();let p=preset||window.sal();renderSummary35(p);months35(p);renderPpk35(p);cleanSettings35()}catch(e){console.error('Etat 3.5',e)}}
+window.saveS=function(i){let r=Y().salary[i];r.net=G('n'+i).value===''?null:+G('n'+i).value;r.bonus=G('b'+i).value===''?null:+G('b'+i).value;r.ppkEmployeePct=nullable(G('ppe'+i).value);r.ppkEmployerPct=nullable(G('ppr'+i).value);delete r.ppkEmployee;delete r.ppkEmployer;r.locked=true;save();window.renderSalaryLocal37?.()||render()};
+function apply35(preset){try{ensurePayrollProfile35();let p=preset||window.sal();renderSummary35(p);months35(p);renderPpk35(p);cleanSettings35()}catch(e){console.error('Etat 3.5',e)}}
 window.renderSalary27=apply35;window.toggleS=function(i){Y().salary.forEach((m,j)=>m.locked=j===i?!m.locked:true);save();window.renderSalaryLocal37?.()||render()};window.lockAll=function(){Y().salary.forEach(x=>x.locked=true);save();window.renderSalaryLocal37?.()||render()};const prev=window.render;if(typeof prev==='function')window.render=function(){prev();apply35()};
 
 })();
