@@ -5,8 +5,10 @@ const fmt=v=>new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN',mini
 function actualLoanPaid(year){return (S.loans||[]).reduce((sum,l)=>sum+(l.history||[]).reduce((a,h)=>{if(!(h.month||'').startsWith(String(year)+'-'))return a;let reg=typeof h.paid==='boolean'?(h.paid?n(h.regularPaid||l.payment):0):n(h.regularPaid!=null?h.regularPaid:h.paid);let ex=h.isOverpayment===false?0:n(h.extra);return a+reg+ex},0),0)}
 function forecastLoanLeft(year){let total=0;(S.loans||[]).forEach(l=>{for(let m=0;m<12;m++){let k=year+'-'+String(m+1).padStart(2,'0'),base=(l.asOfDate||TODAY).slice(0,7);if(k<base)continue;if((l.history||[]).some(x=>x.month===k))continue;total+=n(l.payment)+n(l.extraMonthly)}});return total}
 function snapshot(){
- let p=sal(),yr=Y(),sAct=0,sFc=0,gAct=0,gFc=0,baseAct=0,baseFc=0,crAct=0,crFc=0,cgrossAct=0,cgrossFc=0,ccAct=0,ccFc=0,cvAct=0,cvFc=0,cpAct=0,cpFc=0;
+ let p=sal(),yr=Y(),sAct=0,sFc=0,gAct=0,gFc=0,baseAct=0,baseFc=0,cashSAct=0,cashSFc=0,crAct=0,crFc=0,cgrossAct=0,cgrossFc=0,ccAct=0,ccFc=0,cvAct=0,cvFc=0,cpAct=0,cpFc=0;
  let cy=new Date().getFullYear(),cm=new Date().getMonth(),year=S.selectedYear;
+ let work=window.mfSalaryPeriod61?.workSummary?.(year)||null;
+ let salaryRows=work?.rows?.length?work.rows.map(x=>x.result||{}):p.rows;
  let rawCompany=yr.company||[],actualRows=[];
  let companyMonths=rawCompany.map((rr,i)=>{
   let actual=!!((rr.salesLines&&rr.salesLines.length)||(rr.costLines&&rr.costLines.length)||n(rr.revenue)||n(rr.costs)||n(rr.vat)||n(rr.vatOut)||n(rr.vatIn)||n(rr.zus)||n(rr.health)||n(rr.tax));
@@ -19,14 +21,16 @@ function snapshot(){
  });
  let avgCash=actualRows.length?actualRows.reduce((a,r)=>a+r.cash,0)/actualRows.length:0,avgRev=actualRows.length?actualRows.reduce((a,r)=>a+r.revenue,0)/actualRows.length:0,avgGross=actualRows.length?actualRows.reduce((a,r)=>a+r.gross,0)/actualRows.length:0,avgCost=actualRows.length?actualRows.reduce((a,r)=>a+r.costs,0)/actualRows.length:0,avgVat=actualRows.length?actualRows.reduce((a,r)=>a+r.vat,0)/actualRows.length:0;
  for(let i=0;i<12;i++){
-  let sa=!!p.rows[i]?.actual;
-  if(sa){sAct+=n(p.rows[i].total);gAct+=n(p.rows[i].g);baseAct+=n(p.rows[i].base)}else{sFc+=n(p.rows[i].total);gFc+=n(p.rows[i].g);baseFc+=n(p.rows[i].base)}
+  let wr=salaryRows[i]||{},sa=!!wr.actual;
+  if(sa){sAct+=n(wr.total);gAct+=n(wr.g);baseAct+=n(wr.base)}else{sFc+=n(wr.total);gFc+=n(wr.g);baseFc+=n(wr.base)}
+  let pr=p.rows[i]||{};
+  if(pr.actual)cashSAct+=n(pr.total);else cashSFc+=n(pr.total);
   let m=companyMonths[i],future=year>cy||(year===cy&&i>=cm);
   if(m.actual){crAct+=m.revenue;cgrossAct+=m.gross;ccAct+=m.costs;cvAct+=m.vat;cpAct+=m.cash}
   else if(future&&actualRows.length){m.forecast=true;m.cash=avgCash;m.revenue=avgRev;m.gross=avgGross;m.costs=avgCost;m.vat=avgVat;crFc+=avgRev;cgrossFc+=avgGross;ccFc+=avgCost;cvFc+=avgVat;cpFc+=avgCash}
  }
- let loanAct=actualLoanPaid(S.selectedYear),loanFc=forecastLoanLeft(S.selectedYear),freeAct=sAct+cpAct-loanAct,freeFc=freeAct+sFc+cpFc-loanFc;
- return{p,yr,companyMonths,sAct,sFc,gAct,gFc,baseAct,baseFc,crAct,crFc,cgrossAct,cgrossFc,ccAct,ccFc,cvAct,cvFc,cpAct,cpFc,loanAct,loanFc,freeAct,freeFc}
+ let loanAct=actualLoanPaid(S.selectedYear),loanFc=forecastLoanLeft(S.selectedYear),freeAct=cashSAct+cpAct-loanAct,freeFc=freeAct+cashSFc+cpFc-loanFc;
+ return{p,work,salaryRows,yr,companyMonths,sAct,sFc,gAct,gFc,baseAct,baseFc,cashSAct,cashSFc,crAct,crFc,cgrossAct,cgrossFc,ccAct,ccFc,cvAct,cvFc,cpAct,cpFc,loanAct,loanFc,freeAct,freeFc}
 }
 function hint(el,text){if(!el)return;let old=el.parentElement.querySelector('.forecastHint26');if(old)old.remove();let s=document.createElement('span');s.className='forecastHint26';s.textContent=text;el.insertAdjacentElement('afterend',s)}
 function companyHint(el,d){
@@ -41,13 +45,13 @@ function companyHint(el,d){
  el.insertAdjacentElement('afterend',box);
 }
 function apply(){if(typeof S==='undefined'||!document.getElementById('home'))return;let d=snapshot(),hero=document.querySelector('#home .hero');if(hero){let lab=hero.querySelector('small');if(lab)lab.textContent='WOLNA GOTÓWKA — TYLKO DANE WPISANE';let v=document.getElementById('freeYear');if(v)v.textContent=fmt(d.freeAct);let sub=document.getElementById('avgNet');if(sub){sub.className='forecastLine26';sub.textContent='prognoza końca roku ≈ '+fmt(d.freeFc)+' • nie jest doliczana do wyniku powyżej'}}
-let net=document.getElementById('netTile'),gross=document.getElementById('grossTile'),company=document.getElementById('companyTile'),loan=document.getElementById('loanTile');if(net){net.textContent=fmt(d.sAct);net.previousElementSibling.textContent='ETAT NETTO — WPISANE';hint(net,'prognoza +'+fmt(d.sFc)+' → '+fmt(d.sAct+d.sFc))}if(gross){gross.textContent=fmt(d.gAct);gross.previousElementSibling.textContent='ETAT BRUTTO — Z WPISANYCH WYPŁAT';hint(gross,'Brutto szacowane z wpisanego netto i miesięcznych ustawień PPK. Dodatkowa prognoza +'+fmt(d.gFc)+' → rocznie '+fmt(d.gAct+d.gFc))}if(company){company.textContent=fmt(d.crAct);company.previousElementSibling.textContent='FIRMA — SPRZEDAŻ NETTO BEZ VAT';companyHint(company,d)}if(loan){loan.textContent=fmt(d.loanAct);loan.previousElementSibling.textContent='KREDYTY — FAKTYCZNIE WPŁACONE';hint(loan,'planowane do końca roku +'+fmt(d.loanFc))}
+let net=document.getElementById('netTile'),gross=document.getElementById('grossTile'),company=document.getElementById('companyTile'),loan=document.getElementById('loanTile');if(net){net.textContent=fmt(d.sAct);net.previousElementSibling.textContent='ETAT NETTO — ZAROBIONE ZA '+S.selectedYear;hint(net,'wg miesiąca pracy • prognoza +'+fmt(d.sFc)+' → '+fmt(d.sAct+d.sFc))}if(gross){gross.textContent=fmt(d.gAct);gross.previousElementSibling.textContent='ETAT BRUTTO — ZA ROK PRACY '+S.selectedYear;hint(gross,'wg miesiąca pracy; wypłata styczniowa za grudzień trafia do poprzedniego roku • prognoza +'+fmt(d.gFc)+' → rocznie '+fmt(d.gAct+d.gFc))}if(company){company.textContent=fmt(d.crAct);company.previousElementSibling.textContent='FIRMA — SPRZEDAŻ NETTO BEZ VAT';companyHint(company,d)}if(loan){loan.textContent=fmt(d.loanAct);loan.previousElementSibling.textContent='KREDYTY — FAKTYCZNIE WPŁACONE';hint(loan,'planowane do końca roku +'+fmt(d.loanFc))}
 let rev=document.getElementById('companyRevenueHome'),netRev=document.getElementById('companyNetHome'),cost=document.getElementById('companyCostsHome'),prof=document.getElementById('companyProfitHome'),vat=document.getElementById('companyVatHome');if(rev){rev.textContent=fmt(d.cgrossAct);let row=rev.closest('.row');if(row?.firstElementChild)row.firstElementChild.textContent='Sprzedaż brutto'}if(netRev)netRev.textContent=fmt(d.crAct);if(cost)cost.textContent=fmt(d.ccAct);if(prof){prof.textContent=fmt(d.cpAct);let row=prof.closest('.row');if(row?.firstElementChild)row.firstElementChild.textContent='Zostaje po kosztach, VAT, ZUS i PIT'}if(vat)vat.textContent=fmt(d.cvAct);let total=document.getElementById('allIncomeTotal');if(total){total.textContent=fmt(d.sAct+d.crAct);let row=total.closest('.row');if(row?.firstElementChild)row.firstElementChild.textContent='Etat netto + sprzedaż firmy netto bez VAT — wpisane';hint(total,'prognoza razem '+fmt(d.sAct+d.sFc+d.crAct+d.crFc))}renderBars26(d);renderEarnings26(d)}
 function renderBars26(d){
  let h=document.getElementById('homeBars');if(!h)return;
  const values=[
-  ['Etat brutto','Szacunek z wpisanych wypłat netto i miesięcznych ustawień PPK. Podstawa PIT w sekcji podatkowej.',d.gAct,d.gFc,'gross'],
-  ['Etat netto','Wypłaty na konto',d.sAct,d.sFc,'net'],
+  ['Etat brutto','Rok pracy '+S.selectedYear+'; styczniowa wypłata za grudzień jest liczona do poprzedniego roku. PIT pozostaje wg daty wypłaty.',d.gAct,d.gFc,'gross'],
+  ['Etat netto','Zarobione za rok pracy '+S.selectedYear,d.sAct,d.sFc,'net'],
   ['Firma','Sprzedaż netto bez VAT',d.crAct,d.crFc,'company'],
   ['Kredyty','Raty i nadpłaty',d.loanAct,d.loanFc,'loans']
  ];
@@ -57,7 +61,7 @@ function nice26(max,target=4){let raw=Math.max(1,max)/target,p=Math.pow(10,Math.
 function compact26(v){v=n(v);if(v>=1000)return (v/1000).toLocaleString('pl-PL',{maximumFractionDigits:1})+' tys.';return Math.round(v)+' zł'}
 function renderEarnings26(d){
  let h=document.getElementById('earningsChart');if(!h)return;
- let rows=d.p.rows.map((r,i)=>{let cm=d.companyMonths?.[i]||{};return{salary:Math.max(0,n(r.total)),company:Math.max(0,n(cm.revenue)),sa:!!r.actual,ca:!!cm.actual,cf:!!cm.forecast}});
+ let rows=d.salaryRows.map((r,i)=>{let cm=d.companyMonths?.[i]||{};return{salary:Math.max(0,n(r.total)),company:Math.max(0,n(cm.revenue)),sa:!!r.actual,ca:!!cm.actual,cf:!!cm.forecast}});
  let max=Math.max(1,...rows.map(r=>Math.max(r.salary,r.company))),step=nice26(max),axis=Math.ceil(max/step)*step;
  let W=840,H=310,left=64,right=20,top=34,bottom=252,slot=(W-left-right)/12,barW=20,gap=5,y=v=>bottom-(v/axis)*(bottom-top),svg='';
  rows.forEach((r,i)=>{if((!r.sa&&r.salary>0)||r.cf)svg+='<rect x="'+(left+slot*i+3)+'" y="12" width="'+(slot-6)+'" height="272" rx="10" fill="#f4f6fa"/>'});
@@ -73,7 +77,7 @@ function renderEarnings26(d){
  });
  h.style.display='block';h.style.height='auto';
  const actualCash=d.sAct+d.crAct,addedCash=d.sFc+d.crFc,forecastCash=actualCash+addedCash;
- const summary='<div class="earningsTableWrap26"><table class="earningsTable26"><thead><tr><th>Pozycja</th><th>Wpisane</th><th>Prognoza</th><th>Rok łącznie</th></tr></thead><tbody><tr><td>Etat netto na konto</td><td>'+fmt(d.sAct)+'</td><td>'+fmt(d.sFc)+'</td><td><b>'+fmt(d.sAct+d.sFc)+'</b></td></tr><tr><td>Firma netto bez VAT</td><td>'+fmt(d.crAct)+'</td><td>'+fmt(d.crFc)+'</td><td><b>'+fmt(d.crAct+d.crFc)+'</b></td></tr><tr class="earningsMain26"><td><b>Razem — etat + firma netto bez VAT</b></td><td><b>'+fmt(actualCash)+'</b></td><td><b>'+fmt(addedCash)+'</b></td><td><strong>'+fmt(forecastCash)+'</strong></td></tr></tbody></table></div><p class="earningsBasis26">Zestawienie pokazuje <b>etat netto na konto + sprzedaż firmy netto bez VAT</b>. Koszty firmy, ZUS, zdrowotna i PIT są analizowane osobno w Firma+.</p>';
+ const summary='<div class="earningsTableWrap26"><table class="earningsTable26"><thead><tr><th>Pozycja</th><th>Wpisane</th><th>Prognoza</th><th>Rok łącznie</th></tr></thead><tbody><tr><td>Etat netto — rok pracy</td><td>'+fmt(d.sAct)+'</td><td>'+fmt(d.sFc)+'</td><td><b>'+fmt(d.sAct+d.sFc)+'</b></td></tr><tr><td>Firma netto bez VAT</td><td>'+fmt(d.crAct)+'</td><td>'+fmt(d.crFc)+'</td><td><b>'+fmt(d.crAct+d.crFc)+'</b></td></tr><tr class="earningsMain26"><td><b>Razem — etat + firma netto bez VAT</b></td><td><b>'+fmt(actualCash)+'</b></td><td><b>'+fmt(addedCash)+'</b></td><td><strong>'+fmt(forecastCash)+'</strong></td></tr></tbody></table></div><p class="earningsBasis26">Zestawienie pokazuje <b>etat netto według miesiąca pracy + sprzedaż firmy netto bez VAT</b>. Wypłata ze stycznia za grudzień jest przypisana do poprzedniego roku pracy. Koszty firmy, ZUS, zdrowotna i PIT są analizowane osobno w Firma+.</p>';
  h.innerHTML=summary+'<div class="earningsMeta26"><span>Porównanie miesięczne — wartości nie są sumowane na wykresie</span><span class="earningsAverage26">Etat netto vs sprzedaż firmy netto bez VAT</span></div><div class="earningsScroll26" tabindex="0" role="region" aria-label="Wykres miesięczny. Na małym ekranie przewiń w poziomie."><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Etat netto i sprzedaż firmy netto bez VAT, miesiąc po miesiącu">'+svg+'</svg></div>';
  let lg=h.parentElement.querySelector('.legend');if(lg){lg.classList.add('earningsLegend26');lg.innerHTML='<span><i class="earningsDot26 salary26"></i>Etat netto</span><span><i class="earningsDot26 company26"></i>Firma netto bez VAT</span><span><i class="earningsForecast26"></i>Prognoza — jasne słupki</span>'}
 }
