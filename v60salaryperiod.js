@@ -45,7 +45,20 @@ function actualWorkYear(y){
 }
 function workSummary(y){
  const rows=actualWorkYear(y),actual=rows.filter(x=>x.actual),forecast=rows.filter(x=>!x.actual);
- return{rows,actual,forecast,total:actual.reduce((a,x)=>a+N(x.total),0),forecastTotal:forecast.reduce((a,x)=>a+N(x.total),0),yearTotal:rows.reduce((a,x)=>a+N(x.total),0),count:actual.length,avg:actual.length?actual.reduce((a,x)=>a+N(x.total),0)/actual.length:0}
+ const sum=(arr,key)=>arr.reduce((a,x)=>a+N(x.result?.[key]),0);
+ return{
+  rows,actual,forecast,
+  total:actual.reduce((a,x)=>a+N(x.total),0),
+  forecastTotal:forecast.reduce((a,x)=>a+N(x.total),0),
+  yearTotal:rows.reduce((a,x)=>a+N(x.total),0),
+  gross:sum(actual,'g'),
+  forecastGross:sum(forecast,'g'),
+  yearGross:sum(rows,'g'),
+  ppkEmployee:sum(actual,'pe'),
+  ppkEmployer:sum(actual,'er'),
+  count:actual.length,
+  avg:actual.length?actual.reduce((a,x)=>a+N(x.total),0)/actual.length:0
+ }
 }
 function label(k){let {y,m}=parse(k);return ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'][m]+' '+y}
 function decorateSalaryCards(){
