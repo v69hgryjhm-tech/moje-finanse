@@ -31,3 +31,28 @@
 #loans .d64checks input{width:auto}#loans [hidden]{display:none!important}
 @media(max-width:700px){#loans .d64grid,#loans .d64form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:380px){#loans .d64form{grid-template-columns:1fr}#loans .d64tile{padding:9px}#loans .d64tile b{font-size:14px}}
+/* Responsive interactive debt charts */
+#loans .d65chart{min-width:0;margin:16px 0;padding:14px 12px;border:1px solid #e4ebf2;border-radius:12px;background:#fff;color:#294560}
+#loans .d65top,#loans .d65legend,#loans .d65zoom{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#loans .d65top{justify-content:space-between;margin-bottom:9px}
+#loans .d65top strong{font-size:14px}
+#loans .d65zoom{gap:4px}
+#loans .d65btn{border:1px solid #dfe7ef;border-radius:7px;background:#f6f9fc;padding:6px 9px;color:#526b81;font:inherit;font-size:11px;cursor:pointer;line-height:1.3}
+#loans .d65btn[aria-pressed=true]{background:#e5f3ed;color:#17694f;border-color:#a8d5c1;font-weight:650}
+#loans .d65legend{font-size:11px;color:#526b81;margin:5px 0 10px}
+#loans .d65legend span,#loans .d65base{display:inline-flex;align-items:center;gap:6px}
+#loans .d65legend i{width:18px;border-top:3px solid #23836b;display:inline-block}
+#loans .d65base i{border-top:2px dashed #8493a8}
+#loans .d65base[aria-pressed=false]{opacity:.6;text-decoration:line-through}
+#loans .d65read{background:#f4f8fb;border-radius:9px;padding:8px 10px;min-height:62px}
+#loans .d65date{font-size:11px;color:#64788b;margin-bottom:5px}
+#loans .d65values{display:flex;flex-wrap:wrap;gap:7px 22px}
+#loans .d65values small{display:block;color:#63788a;font-size:10px;line-height:1.3}
+#loans .d65values b{display:block;font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
+#loans .d65values span:first-child b{color:#23836b}
+#loans .d65plot{display:block;width:100%;height:auto;max-height:none;min-width:0;cursor:crosshair;touch-action:pan-y}
+#loans .d65axis{font-size:11px;fill:#687e92;font-variant-numeric:tabular-nums}
+#loans .d65pick,#loans .d65pan label{display:flex;gap:10px;align-items:center;font-size:11px;color:#63798f}
+#loans .d65pick input,#loans .d65pan input{width:auto;min-width:0;flex:1;accent-color:#23836b;margin:5px 0;padding:0}
+#loans .d65hint{font-size:10px;color:#758799;margin:8px 0 0}
+@media(max-width:480px){#loans .d65chart{padding:10px 8px}#loans .d65top strong{flex-basis:100%}#loans .d65values b{font-size:13px}#loans .d65values{gap:7px 14px}#loans .d65axis{font-size:10px}}

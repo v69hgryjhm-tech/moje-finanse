@@ -79,3 +79,6 @@ jobs:
       - name: Private monitoring 5.9
         run: node tests/private-monitor-63.mjs
 
+
+      - name: Interactive debt charts
+        run: node tests/debt-charts-65.cjs

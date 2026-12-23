@@ -7,7 +7,7 @@ const S={selectedYear:2026,loans:[bank,zero],finance:{informalDebts:[priv]},year
 const nodes=new Map(),node=()=>({innerHTML:'',value:'',hidden:false,querySelectorAll:()=>[],classList:{contains:()=>true}}),get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
 let saves=0,alerts=[],modal='';
 const ctx=vm.createContext({S,TODAY:today,console,Date,Intl,document:{getElementById:get,querySelectorAll:()=>[],head:{appendChild(){}},createElement:node},save(){saves++},alert(v){alerts.push(v)},confirm(){return true},open(v){modal=v},closeModal(){},show(){},renderLoansLazy61(){}});ctx.window=ctx;
-for(const f of ['v62loanengine.js','v64debt.js'])vm.runInContext(read(f),ctx,{filename:f});
+for(const f of ['v62loanengine.js','v65charts.js','v64debt.js'])vm.runInContext(read(f),ctx,{filename:f});
 const A=ctx.mfDebt64,rows=A.model(),before=JSON.stringify(S),saveBefore=saves;
 assert.equal(rows[2].balance,1250);
 assert.equal(rows[0].balance,ctx.mfLoanEngine62.currentPoint(bank).balance);
