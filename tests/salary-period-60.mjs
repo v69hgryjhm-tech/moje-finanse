@@ -11,8 +11,9 @@ const years={
   2026:{salary:blank()},
   2027:{salary:blank()}
 };
-// Styczeń 2027 = wypłata za grudzień 2026.
-years[2027].salary[0]={net:7000,bonus:0,locked:true};
+// Stara informacja o miesiącu pracy nie może zmienić roku wpisania.
+years[2027].salary[0]={net:7000,bonus:0,locked:true,workMonth:'2026-12'};
+years[2026].salary[11]={net:4000,bonus:0,locked:true,workMonth:'2026-11'};
 
 let ready=null,saves=0;
 const ctx={
@@ -43,29 +44,28 @@ vm.runInContext(src,ctx);
 assert.ok(ready,'Brak inicjalizacji warstwy okresu pracy');
 ready();
 
-assert.equal(ctx.mfSalaryPeriod61.defaultWorkKey(2027,0),'2026-12');
-assert.equal(years[2027].salary[0].workMonth,'2026-12','Migracja powinna przypisać styczeń do grudnia');
-assert.ok(saves>0,'Migracja powinna zostać zapisana');
+assert.equal(ctx.mfSalaryPeriod61.defaultWorkKey(2027,0),'2027-01');
+assert.equal(years[2027].salary[0].workMonth,'2026-12','Historyczna informacja pozostaje bez zmian');
+assert.equal(saves,0,'Odczyt nie może zapisywać migracji');
 
 const dec=ctx.mfSalaryPeriod61.salaryForWork('2026-12');
-assert.equal(dec.paymentKey,'2027-01');
+assert.equal(dec.paymentKey,'2026-12');
 assert.equal(dec.workKey,'2026-12');
-assert.equal(dec.result.total,7000);
+assert.equal(dec.result.total,4000);
 assert.equal(dec.result.actual,true);
 
 const sum2026=ctx.mfSalaryPeriod61.workSummary(2026);
-assert.equal(sum2026.rows[11].workKey,'2026-12');
-assert.equal(sum2026.rows[11].paymentKey,'2027-01');
+assert.equal(sum2026.rows[11].paymentKey,'2026-12');
 assert.equal(sum2026.rows[11].actual,true);
-assert.equal(sum2026.rows[11].total,7000);
-assert.equal(sum2026.total,7000);
-
-// Cashflow pozostaje w miesiącu wypłaty — bazowy model nadal trzyma rekord w styczniu 2027.
-assert.equal(years[2026].salary[11].net,null);
+assert.equal(sum2026.rows[11].total,4000);
+assert.equal(sum2026.total,4000);
+const sum2027=ctx.mfSalaryPeriod61.workSummary(2027);
+assert.equal(sum2027.rows[0].paymentKey,'2027-01');
+assert.equal(sum2027.total,7000);
+assert.equal(ctx.S.selectedYear,2026);
+assert.equal(years[2026].salary[11].net,4000);
 assert.equal(years[2027].salary[0].net,7000);
+assert.equal(saves,0);
 
-assert.match(html,/v60salaryperiod\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
-assert.ok(src.includes('Cashflow i PIT liczą miesiąc faktycznej wypłaty'));
-
-console.log('PASS — 5.9.0: styczeń 2027 może być wypłatą za grudzień 2026 bez przesuwania cashflow i PIT.');
+assert.match(html,/v60salaryperiod\.js\?v=\d+/);
+console.log('PASS — wypłaty są przypisane do roku i miesiąca wpisania bez migracji danych.');
