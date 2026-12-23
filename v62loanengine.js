@@ -9,9 +9,10 @@ function dueDate(y,m,day){let last=new Date(y,m+1,0).getDate();return new Date(y
 function dueIso(month,day){let [y,m]=String(month).split('-').map(Number);return iso(dueDate(y,m-1,day))}
 function days(a,b){return Math.max(0,Math.round((b-a)/DAY))}
 function firstDue(l){let b=parseDate(l.asOfDate),d=dueDate(b.getFullYear(),b.getMonth(),l.dueDay||b.getDate());if(d<=b)d=dueDate(b.getFullYear(),b.getMonth()+1,l.dueDay||b.getDate());return d}
+function isZeroRate(l){return l.loanType==='zero'||(l.rate!=null&&String(l.rate).trim()!==''&&Number(l.rate)===0)}
 function dailyInterest(balance,rate,days){return balance*(N(rate)/100)/365*days}
 function paymentFor(balance,rate,months){if(months<=0)return balance;let r=N(rate)/1200;if(!r)return balance/months;return balance*r/(1-Math.pow(1+r,-months))}
-function remainingMonths(l,b){if(N(l.months)>0)return Math.max(1,N(l.months));if(l.loanType==='zero')return Math.max(1,Math.ceil(b/Math.max(1,N(l.payment))));let r=N(l.rate)/1200,p=N(l.payment),n=0;if(p<=b*r)return 600;while(b>.01&&n<600){b=Math.max(0,b-(p-b*r));n++}return Math.max(1,n)}
+function remainingMonths(l,b){if(N(l.months)>0)return Math.max(1,N(l.months));if(isZeroRate(l))return Math.max(1,Math.ceil(b/Math.max(1,N(l.payment))));let r=N(l.rate)/1200,p=N(l.payment),n=0;if(p<=b*r)return 600;while(b>.01&&n<600){b=Math.max(0,b-(p-b*r));n++}return Math.max(1,n)}
 function normalizeHistory62(l){
  let changed=false;
  l.history=Array.isArray(l.history)?l.history:[];
@@ -36,7 +37,7 @@ function timeline62(l,plan){
  events.sort((a,b)=>a.date-b.date||(a.type==='regular'?1:-1));
  events.forEach((e,idx)=>{
   if(e.date<base)return;
-  let dd=days(last,e.date),accr=l.loanType==='zero'?0:dailyInterest(balance,l.rate,dd);accrued+=accr;
+  let dd=days(last,e.date),accr=isZeroRate(l)?0:dailyInterest(balance,l.rate,dd);accrued+=accr;
   let interestPaid=0,principal=0,extra=0;
   if(e.type==='regular'){
     interestPaid=Math.min(e.amount,accrued);accrued=Math.max(0,accrued-interestPaid);
@@ -52,8 +53,8 @@ function timeline62(l,plan){
  let oneOff=false,regular=N(l.payment),futureGuard=0;
  while(balance>.01&&futureGuard<600){
   if(d<last){d=dueDate(d.getFullYear(),d.getMonth()+1,l.dueDay);futureGuard++;continue}
-  if(l.overpayMode==='reduce_payment'&&remaining>0)regular=paymentFor(balance,N(l.rate),remaining);
-  let dd=days(last,d),accr=l.loanType==='zero'?0:dailyInterest(balance,l.rate,dd);accrued+=accr;
+  if(l.overpayMode==='reduce_payment'&&remaining>0)regular=paymentFor(balance,isZeroRate(l)?0:N(l.rate),remaining);
+  let dd=days(last,d),accr=isZeroRate(l)?0:dailyInterest(balance,l.rate,dd);accrued+=accr;
   let planned=Math.min(balance+accrued,regular||N(l.payment)),interestPaid=Math.min(planned,accrued);accrued=Math.max(0,accrued-interestPaid);
   let principal=Math.min(balance,Math.max(0,planned-interestPaid));balance=Math.max(0,balance-principal);
   let extra=plan?Math.max(0,N(l.extraMonthly)):0;if(plan&&!oneOff&&N(l.oneOff)>0){extra+=N(l.oneOff);oneOff=true}
@@ -84,5 +85,5 @@ window.ledgerSave=function(i,month){
  save();if(window.mfDebt64)window.renderDebt64?.();else window.renderLoanCardLazy61?.(i)
 };
 (S.loans||[]).forEach(normalizeHistory62);
-window.loanTimeline15=timeline62;window.loanCurrentPoint15=currentPoint62;window.loanTotals15=totals62;window.mfLoanEngine62={timeline:timeline62,currentPoint:currentPoint62,totals:totals62,normalize:normalizeHistory62,dueIso,paymentFor,dailyInterest};
+window.loanTimeline15=timeline62;window.loanCurrentPoint15=currentPoint62;window.loanTotals15=totals62;window.mfLoanEngine62={timeline:timeline62,currentPoint:currentPoint62,totals:totals62,normalize:normalizeHistory62,dueIso,paymentFor,dailyInterest,isZeroRate};
 })();

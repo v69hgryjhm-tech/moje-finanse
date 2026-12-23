@@ -12,7 +12,7 @@ function monthName(v){let [y,m]=v.split('-');return M[+m-1]+' '+y}
 function datePL(d){return d?d.toLocaleDateString('pl-PL',{month:'2-digit',year:'numeric'}):'—'}
 function dueDate(y,m,day){let last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(day,last),12)}
 function firstDue(l){let b=parseDate(l.asOfDate),day=l.dueDay||b.getDate(),d=dueDate(b.getFullYear(),b.getMonth(),day);if(d<=b)d=dueDate(b.getFullYear(),b.getMonth()+1,day);return d}
-function typeLabel(l){return l.loanType==='zero'?'Raty 0%':'Kredyt oprocentowany'}
+function typeLabel(l){return (window.mfLoanEngine62?.isZeroRate(l)??(l.loanType==='zero'||N(l.rate)===0))?'Raty 0%':'Kredyt oprocentowany'}
 function modeLabel(l){return l.overpayMode==='reduce_payment'?'Zmniejszenie raty':'Skrócenie okresu'}
 function historyMap(l){let o={};(l.history||[]).forEach(h=>o[h.month]=h);return o}
 function paymentFor(balance,rate,months){if(months<=0)return balance;let r=rate/1200;if(!r)return balance/months;return balance*r/(1-Math.pow(1+r,-months))}

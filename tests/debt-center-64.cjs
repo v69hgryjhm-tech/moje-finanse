@@ -41,3 +41,24 @@ assert.match(read('index.html'),/id="loans" class="view"><div id="debtBody"/);
 assert.match(read('v59kernel.js'),/if\(v==='debt'\)v='loans'/);
 assert.match(read('v41suite.js'),/function injectDebt\(\)\{if\(window\.mfDebt64\)return/);
 console.log('PASS debt centre: actual ledger, legacy private data, scenarios, date ordering, refi, all seven tabs, CRUD and single route');
+// Regression: legacy records with loanType "interest" and 0% rates must be
+// classified by effective rate, without changing their saved type or balances.
+{
+ const oldLoans=S.loans, oldPrivate=S.finance.informalDebts;
+ const spec=[[600,300,30,0],[4000,3000,300,0],[2000,1500,100,0],[10000,10000,250,8],[1000,800,50,0]];
+ S.loans=spec.map(([originalBalance,balance,payment,rate],i)=>({name:'Test '+i,originalBalance,balance,payment,rate,loanType:'interest',asOfDate:today,dueDay:27,history:[]}));
+ S.finance.informalDebts=[{name:'Private test',amount:5000,payments:[{date:today,amount:2000}]}];
+ const snapshot=JSON.stringify(S),saveCount=saves, records=A.model();
+ const sumCat=category=>Math.round(records.filter(r=>r.category===category).reduce((s,r)=>s+r.balance,0)*100)/100;
+ assert.equal(sumCat('zero'),5600);
+ assert.equal(sumCat('bank'),10000);
+ assert.equal(sumCat('private'),3000);
+ assert.equal(Math.round(records.reduce((s,r)=>s+r.balance,0)*100)/100,18600);
+ assert.equal(Math.round(records.filter(r=>r.kind==='loan').reduce((s,r)=>s+r.payment,0)*100)/100,730);
+ assert.equal(A.simulate(records.filter(r=>r.category==='zero'),{strategy:'standard',rateDelta:3},today).interest,0);
+ A.go('overview');
+ assert.match(get('debtBody').innerHTML,/5[\s\u00a0]?600,00/);
+ assert.equal(JSON.stringify(S),snapshot);assert.equal(saves,saveCount);
+ S.loans=oldLoans;S.finance.informalDebts=oldPrivate;
+ console.log('PASS legacy 0% rate classification and synthetic portfolio totals');
+}

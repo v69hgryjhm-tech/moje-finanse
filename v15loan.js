@@ -11,7 +11,7 @@ function monthLabel(d){return String(d.getMonth()+1).padStart(2,'0')+'.'+String(
 function monthName2(v){let [y,m]=v.split('-');return M[+m-1]+' '+y}
 function datePL2(d){return d?d.toLocaleDateString('pl-PL',{month:'2-digit',year:'numeric'}):'—'}
 function dueDate(y,m,day){let last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(day,last),12)}
-function typeLabel(l){return l.loanType==='zero'?'Raty 0%':'Kredyt oprocentowany'}
+function typeLabel(l){return (window.mfLoanEngine62?.isZeroRate(l)??(l.loanType==='zero'||N(l.rate)===0))?'Raty 0%':'Kredyt oprocentowany'}
 function modeLabel(l){return l.overpayMode==='reduce_payment'?'Zmniejszenie raty':'Skrócenie okresu'}
 function migrate(){S.loans.forEach(l=>{l.loanType=l.loanType==='zero'?'zero':'interest';l.overpayMode=l.overpayMode==='reduce_payment'?'reduce_payment':'shorten';l.dueDay=Math.max(1,Math.min(31,N(l.dueDay)||parseDate(l.asOfDate).getDate()));l.history=Array.isArray(l.history)?l.history.map(h=>({month:h.month||((h.paymentDate||TODAY).slice(0,7)),paid:typeof h.paid==='boolean'?h.paid:N(h.paid)>0,regularPaid:N(h.regularPaid!=null?h.regularPaid:h.paid),isOverpayment:typeof h.isOverpayment==='boolean'?h.isOverpayment:N(h.extra)>0,extra:N(h.extra),paymentDate:h.paymentDate||((h.month||TODAY.slice(0,7))+'-'+String(l.dueDay).padStart(2,'0')),regularPaymentDate:h.regularPaymentDate||'',extraPaymentDate:h.extraPaymentDate||'',balanceAfter:h.balanceAfter===''||h.balanceAfter==null?null:N(h.balanceAfter),note:h.note||''})):[]});save()}
 function historyMap(l){let o={};(l.history||[]).forEach(h=>o[h.month]=h);return o}
