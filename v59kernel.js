@@ -4,7 +4,7 @@
 const VERSION=window.MF_VERSION||'5.9.7',G=id=>document.getElementById(id);
 const legacyRender=window.render,legacyShow=window.show;
 const perf=window.__mfKernel59||(window.__mfKernel59={renders:0,navigations:0,fallbacks:0,lastView:'home',lastMs:0});
-function setVersion59(){document.title='Moje Finanse '+VERSION;let h=document.querySelector('.top small');if(h)h.innerHTML='<span id="headerYear">'+(typeof S!=='undefined'?S.selectedYear:'')+'</span> • wersja '+VERSION;document.documentElement.dataset.appVersion=VERSION}
+function setVersion59(){document.title='Moje Finanse '+VERSION;let h=document.querySelector('.top small');if(h)h.innerHTML='<span id="headerYear">'+(typeof S!=='undefined'?S.selectedYear:'')+'</span> • wersja '+VERSION;document.documentElement.dataset.appVersion=VERSION;['yearNavHome','yearNavSalary','yearNavCompany'].forEach(id=>{const el=G(id);if(el)el.textContent=S.selectedYear})}
 function safe59(name,fn){try{return fn?.()}catch(e){try{console.error('[MF 5.8] '+name,e)}catch{}return null}}
 function active59(){return document.querySelector('.view.active')?.id||perf.lastView||'home'}
 function activate59(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.nav button[data-v]').forEach(x=>x.classList.toggle('active',x.dataset.v===v));perf.lastView=v;try{scrollTo(0,0)}catch{}}
@@ -69,6 +69,8 @@ function renderView59(v){
   case 'settings':renderSettings59();break;
   default:perf.fallbacks++;safe59('fallback '+v,legacyRender)
  }
+ // Legacy renderers can write an obsolete version or year. Restore the selected year and release after rendering.
+ setVersion59();
  perf.lastMs=(performance?.now?.()??Date.now())-start
 }
 function install59(){
