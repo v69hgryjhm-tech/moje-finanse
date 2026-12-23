@@ -14,6 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Salary entry-month regression
+        run: node tests/salary-entry-year.cjs
+      - name: Salary period and year boundary
+        run: node tests/salary-period-60.mjs
+      - name: Kernel version and navigation
+        run: node tests/kernel-59.mjs
       - name: Static integration test
         run: node tests/static-smoke.mjs
       - name: Company net VAT regression test
@@ -61,11 +67,6 @@ jobs:
       - name: Mission Control 5.6
         run: node tests/mission-57.mjs
 
-      - name: Central kernel 5.8
-        run: node tests/kernel-59.mjs
-
-      - name: Salary work/payment period 5.8.1
-        run: node tests/salary-period-60.mjs
 
       - name: Lazy loans 5.8.4
         run: node tests/loans-lazy-61.mjs
