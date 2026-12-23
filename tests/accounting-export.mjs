@@ -68,6 +68,17 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  assert purchases.find('.//s:c[@r="C2"]/s:is/s:t',ns).text=='00123'
 `,file]);
 
+const custom=ctx.mfAccounting50.workbook({customSheets:[{name:'Historia 2026',rows:[['Data','Kwota'],['2026-01-01',100]]},{name:'Zobowiązania',rows:[['Nazwa','Saldo'],['Test',150]]}]});
+const debtFile='/tmp/debt-export-test.xlsx';fs.writeFileSync(debtFile,custom);
+execFileSync('python3',['-c',String.raw`
+import zipfile,xml.etree.ElementTree as E,sys
+with zipfile.ZipFile(sys.argv[1]) as z:
+ assert z.testzip() is None
+ ns={'s':'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+ w=E.fromstring(z.read('xl/workbook.xml'))
+ assert [x.get('name') for x in w.findall('.//s:sheet',ns)]==['Historia 2026','Zobowiązania']
+ assert E.fromstring(z.read('xl/worksheets/sheet2.xml')).find('.//s:c[@r="B2"]/s:v',ns).text=='150'
+`,debtFile]);
 const accounting=fs.readFileSync('v50accounting.js','utf8');
 assert.ok(accounting.includes('saleGroupId'));
 assert.ok(accounting.includes('quantity'));
@@ -75,3 +86,4 @@ assert.ok(accounting.includes('unitGross'));
 assert.ok(accounting.includes('accountAddSaleItem50'));
 
 console.log('PASS — jedna sprzedaż może mieć wiele pozycji, ilości, ceny jednostkowe, różne VAT-y i poprawny XLSX.');
+

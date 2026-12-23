@@ -20,9 +20,9 @@ for(const token of [
   assert.ok(src.includes(token),'Brak elementu Mission Control: '+token);
 }
 
-assert.match(html,/v57mission\.css\?v=5900/);
-assert.match(html,/v57mission\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.match(html,/v57mission\.css\?v=\d+/);
+assert.match(html,/v57mission\.js\?v=\d+/);
+assert.ok(html.includes('Moje Finanse '+html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1]));
 assert.ok(css.includes('#home.missionMode57:not(.showLegacy57)>:not(#missionHome57)'),'Stary Start nie jest domyślnie ukrywany');
 assert.ok(src.includes('Pokaż szczegóły finansowe'),'Brak rozwijania starego Startu');
 assert.ok(src.includes('3 rzeczy do zrobienia'),'Brak priorytetów na Start');
@@ -35,3 +35,4 @@ assert.ok(!src.includes('cashBalance'),'Mission Control nie powinien wymagać go
 assert.match(fs.readFileSync('v14a.js','utf8'),/moje-finanse-v14/);
 
 console.log('PASS — 5.6: Mission Control, briefing, priorytety, prywatne vs MOHE, 30 dni, Autopilot i rozwijany stary Start są podpięte.');
+

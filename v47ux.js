@@ -154,7 +154,7 @@ window.editLoanModal47=function(i){
 window.saveLoanEdit47=function(i){
  let l=S?.loans?.[i];if(!l)return;
  let bal=Math.max(0,N(G('e47_bal')?.value)),orig=Math.max(0,N(G('e47_orig')?.value));
- l.name=(G('e47_name')?.value||l.name||'Kredyt').trim();l.loanType=G('e47_type')?.value==='zero'?'zero':'interest';l.originalBalance=Math.max(orig,bal);l.balance=bal;l.asOfDate=G('e47_date')?.value||TODAY;l.payment=Math.max(0,N(G('e47_pay')?.value));l.rate=l.loanType==='zero'?0:Math.max(0,N(G('e47_rate')?.value));l.months=Math.max(0,Math.round(N(G('e47_months')?.value)));l.dueDay=Math.max(1,Math.min(31,Math.round(N(G('e47_due')?.value)||1)));l.overpayMode=G('e47_mode')?.value==='reduce_payment'?'reduce_payment':'shorten';l.extraMonthly=Math.max(0,N(G('e47_extra')?.value));l.oneOff=Math.max(0,N(G('e47_one')?.value));l.uiEditOpen=false;save();closeModal();window.renderLoansLazy61?.()
+ l.name=(G('e47_name')?.value||l.name||'Kredyt').trim();l.loanType=G('e47_type')?.value==='zero'?'zero':'interest';l.originalBalance=Math.max(orig,bal);l.balance=bal;l.asOfDate=G('e47_date')?.value||TODAY;l.payment=Math.max(0,N(G('e47_pay')?.value));l.rate=l.loanType==='zero'?0:Math.max(0,N(G('e47_rate')?.value));l.months=Math.max(0,Math.round(N(G('e47_months')?.value)));l.dueDay=Math.max(1,Math.min(31,Math.round(N(G('e47_due')?.value)||1)));l.overpayMode=G('e47_mode')?.value==='reduce_payment'?'reduce_payment':'shorten';l.extraMonthly=Math.max(0,N(G('e47_extra')?.value));l.oneOff=Math.max(0,N(G('e47_one')?.value));l.uiEditOpen=false;save();closeModal();if(window.mfDebt64)window.renderDebt64?.();else window.renderLoansLazy61?.()
 };
 function enhanceLoans47(){styleLoanOverview();styleLoanCards();enhanceLoanEditing()}
 
@@ -187,7 +187,7 @@ function runSmoke47(){
  let ech=G('earningsChart'),ts=G('taxSvg');
  add('Wykres zarobków',!!(ech&&ech.querySelector('svg')),ech&&ech.querySelector('svg')?'SVG OK':'brak SVG');
  add('Wykres progu — 3 linie źródeł',!!(ts&&ts.querySelectorAll('polyline').length>=3),ts?ts.querySelectorAll('polyline').length+' linii':'brak SVG');
- add('Karty kredytów',!(S&&S.loans&&S.loans.length)||document.querySelectorAll('#loanList .loan').length===S.loans.length,document.querySelectorAll('#loanList .loan').length+' / '+((S&&S.loans&&S.loans.length)||0));
+ if(window.mfDebt64)add('Centrum zadłużenia',typeof window.renderDebt64==='function','karty kredytów ładowane na żądanie');else add('Karty kredytów',!(S&&S.loans&&S.loans.length)||document.querySelectorAll('#loanList .loan').length===S.loans.length,document.querySelectorAll('#loanList .loan').length+' / '+((S&&S.loans&&S.loans.length)||0));
  add('Firma+ na pasku',!!document.querySelector('.nav [data-v="businessplus"]'));
  add('Zapis lokalny',(()=>{try{let k='mf47_smoke',v=String(Date.now());localStorage.setItem(k,v);let ok=localStorage.getItem(k)===v;localStorage.removeItem(k);return ok}catch{return false}})());
  return tests;

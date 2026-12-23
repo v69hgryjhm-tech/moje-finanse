@@ -21,11 +21,12 @@ for(const token of [
   assert.ok(src.includes(token),'Brak funkcji/modułu: '+token);
 }
 
-assert.match(html,/v54ops\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.match(html,/v54ops\.js\?v=\d+/);
+assert.ok(html.includes('Moje Finanse '+html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1]));
 assert.match(html,/Plan działania/);
 assert.ok(!src.includes('accountBalance'),'Operacje nie powinny wymagać stanu konta');
 assert.ok(!src.includes('cashBalance'),'Operacje nie powinny wymagać stanu gotówki');
 assert.match(fs.readFileSync('v14a.js','utf8'),/moje-finanse-v14/);
 
 console.log('PASS — Operacje 5.3: plan działania, rezerwy roczne, audyt kosztów, raport miesiąca i dziennik decyzji.');
+

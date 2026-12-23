@@ -1,0 +1,33 @@
+/* Debt centre: isolated styling */
+#loans .d64nav{display:flex;gap:6px;overflow-x:auto;padding:3px 1px 9px;margin:0 0 12px;scrollbar-width:thin}
+#loans .d64nav button{white-space:nowrap;flex-shrink:0}
+#loans .d64head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:5px 0 12px}
+#loans .d64head>div:first-child,#loans .d64head>h2,#loans .d64head>h3{margin-right:auto}
+#loans .d64head h2{font-size:21px;margin:0 0 3px;color:#243b58}
+#loans .d64head p{font-size:12px;margin:0;color:#6d7f94}
+#loans .d64card{margin:12px 0}
+#loans .d64card h3,#loans .d64private h3{margin:0 0 12px;font-size:15px;color:#294560}
+#loans .d64grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
+#loans .d64tile{background:#f4f7fb;border:1px solid #e3eaf3;border-radius:12px;padding:12px;min-width:0}
+#loans .d64tile small,#loans .d64tile span{display:block;color:#697c91;font-size:11px;line-height:1.35}
+#loans .d64tile b{display:block;font-size:clamp(14px,2.1vw,22px);color:#28496f;font-variant-numeric:tabular-nums;margin:4px 0;overflow-wrap:anywhere}
+#loans .d64row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #e6ecf2;font-size:12px}
+#loans .d64row b{text-align:right}
+#loans .d64bar{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(50px,2fr) minmax(90px,1fr);align-items:center;gap:9px;margin:10px 0;font-size:12px}
+#loans .d64bar>div{height:11px;border-radius:9px;background:#e8eef4;overflow:hidden}#loans .d64bar i{display:block;height:100%;border-radius:9px}#loans .d64bar b{text-align:right}
+#loans .d64scroll{overflow-x:auto;max-width:100%;margin:12px 0}
+#loans .d64table{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#loans .d64table th{text-align:left;padding:9px 8px;background:#edf3f9;color:#586e86;font-weight:650}
+#loans .d64table td{padding:9px 8px;border-bottom:1px solid #e7edf3}
+#loans .d64table td:not(:first-child){text-align:right}
+#loans .d64svg{display:block;width:100%;height:auto;min-width:320px;max-height:230px}
+#loans .d64private{border:1px solid #e3eaf3;border-radius:14px;padding:12px;margin:10px 0}
+#loans .d64private details{margin:12px 0 0}#loans .d64private summary{cursor:pointer;color:#43648a;font-weight:600}
+#loans .d64form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0;align-items:end}
+#loans .d64form label{font-size:11px;color:#5c7189;display:flex;flex-direction:column;gap:5px;min-width:0}
+#loans .d64form input,#loans .d64form select{width:100%;min-width:0;box-sizing:border-box}
+#loans .d64filters,#loans .d64checks{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#loans .d64checks label{display:flex;align-items:center;gap:5px;border:1px solid #e4e9ef;border-radius:8px;padding:7px;font-size:12px}
+#loans .d64checks input{width:auto}#loans [hidden]{display:none!important}
+@media(max-width:700px){#loans .d64grid,#loans .d64form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){#loans .d64form{grid-template-columns:1fr}#loans .d64tile{padding:9px}#loans .d64tile b{font-size:14px}}

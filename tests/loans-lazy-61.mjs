@@ -9,8 +9,8 @@ const html=fs.readFileSync('index.html','utf8');
 new Function(lazy);
 new Function(loan17);
 
-assert.match(html,/v61loanslazy\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.match(html,/v61loanslazy\.js\?v=\d+/);
+assert.ok(html.includes('Moje Finanse '+html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1]));
 
 assert.ok(lazy.includes('uiOpen61'),'Brak stanu rozwinięcia konkretnego kredytu');
 assert.ok(lazy.includes('renderLoanCardLazy61'),'Brak lokalnego renderera pojedynczej karty');
@@ -30,3 +30,4 @@ assert.ok(!kernel.includes("safe59('Kredyty planner'"),'Kernel nadal odpala cię
 assert.ok(!kernel.includes("safe59('Kredyty control'"),'Kernel nadal odpala ciężką analizę control przy wejściu w Kredyty');
 
 console.log('PASS — 5.9.0: Kredyty używają lekkiej listy, lokalnego rozwijania i lazy harmonogramu.');
+

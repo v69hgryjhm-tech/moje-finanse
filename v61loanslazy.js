@@ -27,22 +27,22 @@ function summary61(l,i){
 }
 function renderLoanCardLazy61(i){
  const host=G('loanLazy61_'+i);if(!host||!S.loans?.[i])return;
- if(!isOpen(i)){host.outerHTML=summary61(S.loans[i],i);return}
+ if(!isOpen(i)){host.outerHTML=summary61(S.loans[i],i);window.mfDebt64?.filterLoans?.();return}
  const total=S.loans.reduce((a,l)=>a+N(l.payment),0),html=window.renderLoanCard17?.(S.loans[i],i,total);
  if(!html){host.innerHTML='<div class="notice">Nie udało się wyrenderować szczegółów kredytu.</div>';return}
  host.outerHTML=html;
  const cards=[...document.querySelectorAll('#loanList .loan')],card=cards.find((x,idx)=>idx===i);
  if(card){
    card.id='loanLazy61_'+i;
-   let btn=card.querySelector('.collapseBtn');
+   let btn=card.querySelector('.collapseBtn'),title=card.querySelector('.loanTitle'),actions=title?.querySelector('.loanTitleActions');
    if(!btn){
-     let title=card.querySelector('.loanTitle'),actions=title?.querySelector('.loanTitleActions');
+     
      if(!actions&&title){actions=document.createElement('div');actions.className='loanTitleActions';title.appendChild(actions)}
      if(actions){btn=document.createElement('button');btn.className='btn collapseBtn';actions.prepend(btn)}
    }
    if(btn){btn.textContent='Zwiń ▴';btn.onclick=()=>toggleLoanLazy61(i)}
    if(actions&&!actions.querySelector('.editLoan47')){let eb=document.createElement('button');eb.className='btn editLoan47';eb.type='button';eb.textContent='✎ Edytuj';eb.onclick=()=>window.editLoanModal47?.(i);actions.insertBefore(eb,actions.querySelector('.danger')||null)}
-   let inline=card.querySelector('.loanEdit');if(inline)inline.style.display='none'
+   let inline=card.querySelector('.loanEdit');if(inline)inline.style.display='none';window.mfDebt64?.filterLoans?.()
  }
 }
 window.renderLoanCardLazy61=renderLoanCardLazy61;
@@ -90,7 +90,7 @@ function renderOverviewLite61(){
 }
 function renderLoansLazy61(){
  const host=G('loanList');if(!host)return;
- renderOverviewLite61();
+ if(window.mfDebt64){if(!document.getElementById('loans')?.classList.contains('active')||window.mfDebt64.active()!=='obligations')return;G('loanOverview')?.remove()}else renderOverviewLite61();
  host.innerHTML=(S.loans||[]).map((l,i)=>isOpen(i)?'<div class="card loan loanLoading61" id="loanLazy61_'+i+'"><b>'+esc(l.name||'Kredyt')+'</b><small>Ładowanie szczegółów…</small></div>':summary61(l,i)).join('');
  (S.loans||[]).forEach((l,i)=>{if(isOpen(i))requestAnimationFrame(()=>renderLoanCardLazy61(i))})
 }

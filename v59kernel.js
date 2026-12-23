@@ -1,7 +1,7 @@
 /* Moje Finanse 5.8 — centralny kernel renderowania */
 (function(){
 'use strict';
-const VERSION=window.MF_VERSION||'5.9.7',G=id=>document.getElementById(id);
+const VERSION=window.MF_VERSION||'5.10.0',G=id=>document.getElementById(id);
 const legacyRender=window.render,legacyShow=window.show;
 const perf=window.__mfKernel59||(window.__mfKernel59={renders:0,navigations:0,fallbacks:0,lastView:'home',lastMs:0});
 function setVersion59(){document.title='Moje Finanse '+VERSION;let h=document.querySelector('.top small');if(h)h.innerHTML='<span id="headerYear">'+(typeof S!=='undefined'?S.selectedYear:'')+'</span> • wersja '+VERSION;document.documentElement.dataset.appVersion=VERSION;['yearNavHome','yearNavSalary','yearNavCompany'].forEach(id=>{const el=G(id);if(el)el.textContent=S.selectedYear})}
@@ -9,7 +9,7 @@ function safe59(name,fn){try{return fn?.()}catch(e){try{console.error('[MF 5.8] 
 function active59(){return document.querySelector('.view.active')?.id||perf.lastView||'home'}
 function activate59(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.nav button[data-v]').forEach(x=>x.classList.toggle('active',x.dataset.v===v));perf.lastView=v;try{scrollTo(0,0)}catch{}}
 function renderLegacyHome59(){perf.fallbacks++;safe59('legacy home details',legacyRender);safe59('home forecast charts',()=>window.renderForecast26?.());safe59('home tax/company',()=>window.renderTaxSuite44?.())}
-function renderHome59(){safe59('Home data',legacyRender);safe59('Home forecast charts',()=>window.renderForecast26?.());safe59('Home tax/company',()=>window.renderTaxSuite44?.());safe59('Mission Control',()=>window.mfMission57?.render?.())}
+function renderHome59(){safe59('Home data',legacyRender);safe59('Home forecast charts',()=>window.renderForecast26?.());safe59('Home tax/company',()=>window.renderTaxSuite44?.());safe59('Mission Control',()=>window.mfMission57?.render?.());safe59('Podgląd zadłużenia',()=>window.mfDebt64?.preview?.())}
 function renderSalary59(){safe59('Etat',()=>window.renderSalaryLocal37?.())}
 function renderCompany59(){safe59('Firma',()=>window.company?.(window.comp?.()));safe59('Firma tax summary',()=>window.renderCompanySummary44?.())}
 function renderBusiness59(){
@@ -25,7 +25,8 @@ function renderControl59(){
  safe59('Prywatny monitoring',()=>window.renderPrivateMonitor63?.());
 }
 function renderLoans59(){
- safe59('Kredyty lazy',()=>window.renderLoansLazy61?.()||window.loans?.())
+ if(window.mfDebt64){safe59('Centrum zadłużenia',()=>window.renderDebt64());return}
+ if(G('loanList'))G('loanList').hidden=false;safe59('Kredyty lazy',()=>window.renderLoansLazy61?.()||window.loans?.())
 }
 function renderSettings59(){
  safe59('Ustawienia diag',()=>window.renderDiagnostics42?.());
@@ -75,7 +76,7 @@ function renderView59(v){
 }
 function install59(){
  window.render=function(){return renderView59(active59())};
- window.show=function(v){perf.navigations++;activate59(v);renderView59(v);return v};
+ window.show=function(v){if(v==='debt')v='loans';perf.navigations++;activate59(v);renderView59(v);return v};
  window.render.__mfKernel59=true;window.show.__mfKernel59=true;setVersion59()
 }
 window.mfKernel59={renderView:renderView59,renderLegacyHome:renderLegacyHome59,stats:perf,legacyRender,legacyShow,install:install59};

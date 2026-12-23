@@ -20,6 +20,8 @@ jobs:
         run: node tests/salary-period-60.mjs
       - name: Kernel version and navigation
         run: node tests/kernel-59.mjs
+      - name: Unified debt centre regression
+        run: node tests/debt-center-64.cjs
       - name: Static integration test
         run: node tests/static-smoke.mjs
       - name: Company net VAT regression test
@@ -76,3 +78,4 @@ jobs:
 
       - name: Private monitoring 5.9
         run: node tests/private-monitor-63.mjs
+

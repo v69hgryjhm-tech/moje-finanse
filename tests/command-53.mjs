@@ -20,8 +20,8 @@ for(const token of [
   assert.ok(src.includes(token),'Brak funkcji/modułu: '+token);
 }
 
-assert.match(html,/v53command\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.match(html,/v53command\.js\?v=\d+/);
+assert.ok(html.includes('Moje Finanse '+html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1]));
 assert.match(html,/Centrum dowodzenia/);
 assert.match(html,/class="plus" onclick="show\('control'\)"/);
 assert.ok(!src.includes('accountBalance'),'Centrum dowodzenia nie powinno wymagać stanu konta');
@@ -29,3 +29,4 @@ assert.ok(!src.includes('cashBalance'),'Centrum dowodzenia nie powinno wymagać 
 assert.match(fs.readFileSync('v14a.js','utf8'),/moje-finanse-v14/);
 
 console.log('PASS — Centrum dowodzenia 5.2: score 0–100, forecast, radar 12 mies., alerty i próg firmy bez stanu konta/gotówki.');
+

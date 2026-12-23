@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const nodes=new Map([['salary',{}],['salarySummary28',{}]]);
-const ctx={console,Intl,Date,S:{selectedYear:2026,settings:{threshold:120000,reduction:3600,kup:300,ppkEmp:2,ppkEr:1.5},finance:{payrollProfile202607:true},years:{2026:{salary:Array.from({length:12},()=>({net:null,bonus:null,locked:true}))}}},save(){},avg:a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:0,hist:()=>[5000],document:{getElementById:id=>nodes.get(id)||null,createElement:()=>({}),querySelectorAll:()=>[],head:{appendChild(){}}}};
+const ctx={console,Intl,Date,M:['Sty','Lut','Mar','Kwi','Maj','Cze','Lip','Sie','Wrz','Paź','Lis','Gru'],S:{selectedYear:2026,settings:{threshold:120000,reduction:3600,kup:300,ppkEmp:2,ppkEr:1.5},finance:{payrollProfile202607:true},years:{2026:{salary:Array.from({length:12},()=>({net:null,bonus:null,locked:true}))}}},save(){},avg:a=>a.length?a.reduce((s,n)=>s+n,0)/a.length:0,hist:()=>[5000],document:{getElementById:id=>nodes.get(id)||null,createElement:()=>({}),querySelectorAll:()=>[],head:{appendChild(){}}}};
 ctx.window=ctx;ctx.Y=()=>ctx.S.years[ctx.S.selectedYear];
 ctx.S.years[2026].salary[0].net=5000;
 ctx.S.years[2026].salary[2].net=6000;
@@ -25,3 +25,4 @@ assert.ok(nodes.get('salarySummary28').innerHTML.includes(fmt(actual.gross)));
 assert.ok(nodes.get('salarySummary28').innerHTML.includes('PODSTAWA PIT — TYLKO WPISANE</small><b>'+fmt(actual.base)));
 assert.notEqual(actual.base,rows[2].y,'Luka w miesiącach nie może doliczać prognozy do wpisanej podstawy');
 console.log('PASS — wspólny silnik brutto i PIT, rozbicie odliczeń oraz oddzielenie prognozy pustych miesięcy.');
+

@@ -80,7 +80,7 @@ function renderAutopilot63(){
   +'<div><small>ŁĄCZNE SALDO KREDYTÓW</small><b>'+PLN(loans.reduce((a,l)=>a+loanBalance(l),0))+'</b></div>'
   +'<div><small>AKTYWNE CELE</small><b>'+((S.finance.goals||[]).filter(g=>N(g.target)>N(g.current)).length)+'</b></div>'
   +'<div><small>INWESTYCJE / PPK</small><b>śledź stan</b><span>bez narzucania miesięcznej kwoty</span></div>'
-  +'</div></section>'
+  +'</div><div class="actions"><button class="btn primary" onclick="show(\'loans\')">Centrum zadłużenia ›</button></div></section>'
 }
 function companySnapshot63(){
  try{return window.mfCommand53?.companyBreakEven?.()||{}}catch{return{}}

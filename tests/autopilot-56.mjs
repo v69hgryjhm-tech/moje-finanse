@@ -28,8 +28,8 @@ for(const id of ['autopilot','capacity','watch','autopilotBody56','capacityBody5
   assert.ok(html.includes('id="'+id+'"'),'Brak widoku/kontenera #'+id);
 }
 
-assert.match(html,/v56autopilot\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.match(html,/v56autopilot\.js\?v=\d+/);
+assert.ok(html.includes('Moje Finanse '+html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1]));
 assert.match(html,/Autopilot finansowy/);
 assert.match(html,/MOHE Capacity Planner/);
 assert.match(html,/Watchlista decyzji/);
@@ -45,3 +45,4 @@ assert.ok(!src.includes('cashBalance'),'Autopilot nie powinien wymagać stanu go
 assert.match(fs.readFileSync('v14a.js','utf8'),/moje-finanse-v14/);
 
 console.log('PASS — 5.5: Autopilot, Stress Test, zero długu, timeline 36, cele, podatki 2.0, Capacity, watchlista i score history są podpięte.');
+

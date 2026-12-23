@@ -25,8 +25,8 @@ for(const id of ['lab','investments','review','labBody55','investmentsBody55','r
   assert.ok(html.includes('id="'+id+'"'),'Brak widoku/kontenera #'+id);
 }
 
-assert.match(html,/v55lab\.js\?v=5900/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.match(html,/v55lab\.js\?v=\d+/);
+assert.ok(html.includes('Moje Finanse '+html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1]));
 assert.match(html,/Laboratorium decyzji/);
 assert.match(html,/Inwestycje i dywidendy/);
 assert.match(html,/Review finansowy/);
@@ -35,3 +35,4 @@ assert.ok(!src.includes('cashBalance'),'5.4 nie powinno wymagać stanu gotówki'
 assert.match(fs.readFileSync('v14a.js','utf8'),/moje-finanse-v14/);
 
 console.log('PASS — 5.4: Laboratorium, inwestycje, review, prognoza majątku i portfolio MOHE są podpięte.');
+
