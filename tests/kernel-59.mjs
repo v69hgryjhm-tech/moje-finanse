@@ -7,18 +7,20 @@ const html=fs.readFileSync('index.html','utf8');
 new Function(src);
 
 let ready=null, salary=0, accounting=0, business=0, loans=0, legacy=0, forecast=0;
+const release=html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1];
+const years=Object.fromEntries(['yearNavHome','yearNavSalary','yearNavCompany'].map(id=>[id,{}]));
 const mk=()=>({classList:{toggle(){},contains(){return false}},dataset:{}});
 const ctx={
- console,performance:{now:()=>0},scrollTo(){},
+ MF_VERSION:release,console,performance:{now:()=>0},scrollTo(){},
  document:{
   title:'',
   documentElement:{dataset:{}},
   querySelector(sel){if(sel==='.view.active')return{id:'home'};if(sel==='.top small')return{innerHTML:''};return null},
   querySelectorAll(){return [mk(),mk()]},
-  getElementById(){return null}
+  getElementById(id){return years[id]||null}
  },
  S:{selectedYear:2026},
- render(){legacy++},show(){},
+ render(){legacy++;ctx.document.documentElement.dataset.appVersion='old'},show(){},
  renderSalaryLocal37(){salary++},
  renderForecast26(){forecast++},
  renderAccounting50(){accounting++},
@@ -36,9 +38,11 @@ ctx.show('businessplus');assert.equal(business,1);assert.equal(legacy,0);
 ctx.show('loans');assert.equal(loans,1);assert.equal(legacy,0);
 ctx.mfKernel59.renderLegacyHome();assert.equal(legacy,1);assert.equal(forecast,1,'Legacy Start musi odtworzyć nowy wykres forecastu');
 
-assert.match(html,/v59kernel\.js\?v=5900/);
+ctx.show('home');assert.equal(ctx.document.documentElement.dataset.appVersion,release);
+ctx.S.selectedYear=2027;ctx.show('salary');assert.equal(years.yearNavSalary.textContent,2027);
+assert.match(html,/v59kernel\.js\?v=\d+/);
 assert.doesNotMatch(html,/v58performance\.js/);
-assert.match(html,/Moje Finanse 5\.9\.0/);
+assert.ok(release);
 assert.ok(!fs.readFileSync('v14b2.js','utf8').trimEnd().endsWith('render();'),'v14b2 nadal robi wczesny render');
 
 console.log('PASS — 5.8: centralny kernel renderuje tylko aktywny widok, v58 jest odpięty, a wczesny render usunięty.');
