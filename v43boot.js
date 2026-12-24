@@ -1,7 +1,7 @@
 /* Moje Finanse 4.3 — pojedynczy, stabilny start aplikacji */
 (function(){
 'use strict';
-const VERSION=window.MF_VERSION||'5.11.4';
+const VERSION=window.MF_VERSION||'5.11.5';
 let revealed=false, quietTimer=null, hardTimer=null, observer=null;
 
 function setVersion(){
