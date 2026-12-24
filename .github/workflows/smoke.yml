@@ -2,7 +2,7 @@ name: App smoke test
 
 on:
   push:
-    branches: [main, candidate-5.11.0, candidate-5.11.1, candidate-5.11.2, candidate-5.11.3]
+    branches: [main, candidate-5.11.0, candidate-5.11.1, candidate-5.11.2, candidate-5.11.3, candidate-5.11.4]
   pull_request:
     branches: [main]
 
