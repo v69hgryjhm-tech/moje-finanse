@@ -1,7 +1,7 @@
 /* Moje Finanse 4.3 — pojedynczy, stabilny start aplikacji */
 (function(){
 'use strict';
-const VERSION=window.MF_VERSION||'5.10.2';
+const VERSION=window.MF_VERSION||'5.11.0';
 let revealed=false, quietTimer=null, hardTimer=null, observer=null;
 
 function setVersion(){
@@ -26,6 +26,7 @@ function waitForQuiet(){
   quietTimer=setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(reveal)),180);
 }
 function boot(){
+  if(window.mfBackup66?.ok===false){reveal();window.mfBackup66.show();return}
   const app=document.querySelector('.app');
   if(app&&typeof MutationObserver!=='undefined'){
     observer=new MutationObserver(waitForQuiet);

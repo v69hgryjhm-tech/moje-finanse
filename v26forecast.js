@@ -3,7 +3,7 @@
 const n=v=>+v||0;
 const fmt=v=>new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN',minimumFractionDigits:2,maximumFractionDigits:2}).format(n(v));
 function actualLoanPaid(year){return (S.loans||[]).reduce((sum,l)=>sum+(l.history||[]).reduce((a,h)=>{if(!(h.month||'').startsWith(String(year)+'-'))return a;let reg=typeof h.paid==='boolean'?(h.paid?n(h.regularPaid||l.payment):0):n(h.regularPaid!=null?h.regularPaid:h.paid);let ex=h.isOverpayment===false?0:n(h.extra);return a+reg+ex},0),0)}
-function forecastLoanLeft(year){let total=0;(S.loans||[]).forEach(l=>{for(let m=0;m<12;m++){let k=year+'-'+String(m+1).padStart(2,'0'),base=(l.asOfDate||TODAY).slice(0,7);if(k<base)continue;if((l.history||[]).some(x=>x.month===k))continue;total+=n(l.payment)+n(l.extraMonthly)}});return total}
+function forecastLoanLeft(year){let total=0;(S.loans||[]).forEach(l=>{if(window.mfLoanEngine62){const rows=window.mfLoanEngine62.timeline(l,true).forecast||[];total+=rows.filter(r=>String(r.month).startsWith(String(year)+'-')&&String(r.month)>=String(TODAY).slice(0,7)).reduce((a,r)=>a+n(r.planned)+n(r.extra),0);return}for(let m=0;m<12;m++){let k=year+'-'+String(m+1).padStart(2,'0'),base=(l.asOfDate||TODAY).slice(0,7);if(k<base)continue;if((l.history||[]).some(x=>x.month===k&&x.paid))continue;total+=n(l.payment)+n(l.extraMonthly)}});return total}
 function snapshot(){
  let p=sal(),yr=Y(),sAct=0,sFc=0,gAct=0,gFc=0,baseAct=0,baseFc=0,cashSAct=0,cashSFc=0,crAct=0,crFc=0,cgrossAct=0,cgrossFc=0,ccAct=0,ccFc=0,cvAct=0,cvFc=0,cpAct=0,cpFc=0;
  let cy=new Date().getFullYear(),cm=new Date().getMonth(),year=S.selectedYear;

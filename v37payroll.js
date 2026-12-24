@@ -11,7 +11,7 @@ const baseFg=typeof window.fg==='function'?window.fg:null;
 let grossCache37=new Map();
 function clearPayrollCache37(){grossCache37=new Map()}
 function prevRows(y,m,count){let out=[];for(let k=1;k<=36&&out.length<count;k++){let d=new Date(y,m-k,1,12),yy=String(d.getFullYear()),mm=d.getMonth(),r=S.years?.[yy]?.salary?.[mm];if(r&&(N(r.net)+N(r.bonus)>0))out.push({y:d.getFullYear(),m:mm,r})}return out}
-function grossSnapshot(y,m){let ck=String(y)+'-'+String(m);if(grossCache37.has(ck))return grossCache37.get(ck);let old=S.selectedYear,v=0;try{S.selectedYear=y;window.mfTaxSync41?.(y);Y();let p=baseSal?baseSal().rows[m]:null;v=N(p?.g)}catch(e){v=0}finally{S.selectedYear=old;window.mfTaxSync41?.(old)}grossCache37.set(ck,v);return v}
+function grossSnapshot(y,m){let ck=String(y);if(grossCache37.has(ck))return N(grossCache37.get(ck)?.[m]?.g);let old=S.selectedYear,rows=[];try{S.selectedYear=y;window.mfTaxSync41?.(y);Y();rows=baseSal?baseSal().rows:[]}catch(e){rows=[]}finally{S.selectedYear=old;window.mfTaxSync41?.(old)}grossCache37.set(ck,rows);return N(rows?.[m]?.g)}
 function vacationVariableDaily(y,m){let rows=prevRows(y,m,3),sum=0,days=0;rows.forEach(x=>{let v=N(x.r.variableGrossForVacation);if(v>0){sum+=v;days+=N(x.r.nominalWorkDays)||workdays(x.y,x.m)}});return days?R2(sum/days):0}
 function l4Daily(y,m,pct){let rows=prevRows(y,m,12),sum=0,c=0;rows.forEach(x=>{let g=grossSnapshot(x.y,x.m);if(g>0){sum+=g;c++}});let avg=c?sum/c:0,base=avg*(1-.1371);return R2(base/30*(N(pct)||80)/100)}
 function controls(y,i,row,sourceGross){
@@ -24,7 +24,7 @@ function controls(y,i,row,sourceGross){
 function sal41(){
  clearPayrollCache37();
  if(!baseSal)return{rows:[],avg:0,count:0,last:-1};
- let base=baseSal(),cum=0,lastEmp=N(S.settings?.ppkEmp)||2,lastEr=N(S.settings?.ppkEr)||1.5,yr=S.years?.[String(S.selectedYear)]?.salary||[];
+ let base=baseSal();grossCache37.set(String(S.selectedYear),base.rows);let cum=0,lastEmp=S.settings?.ppkEmp!=null?N(S.settings.ppkEmp):2,lastEr=S.settings?.ppkEr!=null?N(S.settings.ppkEr):1.5,yr=S.years?.[String(S.selectedYear)]?.salary||[];
  let prev=prevRows(S.selectedYear,0,1)[0],lastGross=prev?(N(prev.r.baseGross)||grossSnapshot(prev.y,prev.m)):0;
  let rows=base.rows.map((r,i)=>{
   let raw=yr[i]||{},actual=!!r.actual,emp=raw.ppkEmployeePct!=null?N(raw.ppkEmployeePct):lastEmp,er=raw.ppkEmployerPct!=null?N(raw.ppkEmployerPct):lastEr;
@@ -69,7 +69,7 @@ function renderSalaryLocal37(){
  try{window.renderSalary23?.(p)}catch(e){console.error('Etat local 23',e)}
  try{window.renderRaise24?.(p)}catch(e){console.error('Etat local 24',e)}
  if(extended)try{render(p)}catch(e){console.error('Etat local payroll',e)}
- try{window.renderSalaryPeriod61?.()}catch(e){console.error('Etat okres pracy',e)}
+ try{window.renderSalaryPeriod61?.(p)}catch(e){console.error('Etat okres pracy',e)}
 }
 window.renderSalaryLocal37=renderSalaryLocal37;
 window.toggleSalaryMonth45=function(i){let r=Y().salary[i];r.uiCollapsed=!r.uiCollapsed;save();let card=document.querySelectorAll('#months .month')[i];if(card){card.classList.toggle('salaryCollapsed45',!!r.uiCollapsed);let cb=card.querySelector('.collapseSalary45');if(cb)cb.textContent=r.uiCollapsed?'▾ Rozwiń':'▴ Zwiń'}else renderSalaryLocal37()};

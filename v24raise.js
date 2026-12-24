@@ -1,213 +1,76 @@
-/* Moje Finanse 5.9.9 — symulator podwyżki z poprawnym PPK z danych Etatu */
+/* Moje Finanse 5.11 — one remuneration simulator, isolated from real entries. */
 (function(){
-const G=id=>document.getElementById(id),num=v=>+v||0,PLN=v=>F(num(v));
-const FULL=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
-
-function ensure(){
-  S.finance||={};
-  if(S.finance.raiseGross==null)S.finance.raiseGross=500;
-  if(S.finance.raiseStartMonth==null)S.finance.raiseStartMonth=Math.max(0,new Date().getMonth());
-  if(S.finance.raiseCollapsed==null)S.finance.raiseCollapsed=true;
-  if(!S.finance.raiseMode)S.finance.raiseMode='amount';
-  if(S.finance.raiseValue==null)S.finance.raiseValue=S.finance.raiseGross||500;
-  if(S.finance.raiseTargetGross==null)S.finance.raiseTargetGross=0;
-  if(!S.finance.raisePpkScenario)S.finance.raisePpkScenario='salary';
-  if(S.finance.raisePpkEmpScenario==null)S.finance.raisePpkEmpScenario=2;
-  if(S.finance.raisePpkErScenario==null)S.finance.raisePpkErScenario=1.5;
+'use strict';
+const W=window,G=id=>document.getElementById(id),N=v=>Number.isFinite(+v)?+v:0,P=v=>Math.max(0,N(v)),R=v=>Math.round((v+Number.EPSILON)*100)/100,PLN=v=>F(R(v)),sign=v=>(v>0?'+':'')+PLN(v);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const modes={amount:'Podwyżka brutto',percent:'Podwyżka procentowa',target:'Docelowe brutto',netDelta:'Podwyżka netto',netTarget:'Docelowe netto',costTarget:'Docelowy koszt pracodawcy'};
+const monthKey=(y,m)=>y+'-'+String(m+1).padStart(2,'0'),parse=k=>{let [y,m]=String(k).split('-').map(Number);return{y,m:m-1}},add=(k,n)=>{let {y,m}=parse(k),d=new Date(y,m+n,1,12);return monthKey(d.getFullYear(),d.getMonth())};
+const current=()=>monthKey(new Date().getFullYear(),new Date().getMonth());
+const sum=(a,f)=>R(a.reduce((s,x)=>s+N(f(x)),0)),mean=a=>a.length?sum(a,x=>x)/a.length:0;
+const cfgFor=y=>{let all=S.finance?.taxByYear||{},keys=Object.keys(all).filter(k=>+k<=y).sort(),x=all[y]||all[keys.at(-1)]||S.settings;return{threshold:P(x.threshold)||120000,kup:P(x.kup),reduction:P(x.reduction)}};
+let host=null,preset=null,draft=null,source=null,cacheKey='',collapsed=true,active='sim',last=null,timer;
+function stored(){return S.finance?.raise66||{}}
+function reference(p){
+ const a=p?.rows||[],raw=S.years?.[S.selectedYear]?.salary||[];
+ let i=-1;for(let j=11;j>=0;j--)if(a[j]?.actual&&P(raw[j]?.baseGross)>0){i=j;break}
+ if(i<0)for(let j=11;j>=0;j--)if(a[j]?.actual&&P(a[j].g)>0&&!P(a[j].b)){i=j;break}
+ if(i<0)i=a.findLastIndex(r=>r.actual&&P(r.g)>0);
+ const r=a[i]||a.find(x=>P(x.g)>0)||{},rr=raw[i]||{},ctl=r.payroll41||{},known=P(rr.baseGross)>0;
+ const fixed=known&&ctl.bonusOn?Math.min(P(rr.baseGross),P(ctl.bonusGross)):0;
+ return{regular:R(Math.max(0,(P(rr.baseGross)||P(r.g))-fixed)),fixed,emp:P(r.ppkEmpPct??S.settings.ppkEmp),er:P(r.ppkErPct??S.settings.ppkEr),label:i<0?'Brak historii — wpisz podstawę ręcznie':known?'Podstawa z danych kadrowych, '+monthKey(S.selectedYear,i):'Szacunek brutto na podstawie wpisu '+monthKey(S.selectedYear,i)+(P(r.b)?' (z premią — zweryfikuj podstawę)':''),hours:P(ctl.hours)||160};
 }
-function rows(preset){return preset?.rows?preset.rows.map((r,i)=>({...r,i})):(typeof sal==='function'?sal().rows.map((r,i)=>({...r,i})):[])}
-function raiseFor(mode,value,target,gross){
-  if(mode==='percent')return Math.max(0,gross*num(value)/100);
-  if(mode==='target')return Math.max(0,num(target)-gross);
-  return Math.max(0,num(value));
-}
-function ppkPct(row,key){
-  const v=row?.[key];
-  return v==null?0:Math.max(0,num(v));
-}
-function scenarioPpk(row,scenario,emp,er){
-  if(scenario==='off')return{ep:0,er:0};
-  if(scenario==='custom'){
-    let e=Math.max(0,Math.min(4,num(emp))),r=Math.max(0,Math.min(4,num(er)));
-    if(e>0&&e<0.5)e=0.5;
-    if(e===0)return{ep:0,er:0};
-    if(r>0&&r<1.5)r=1.5;
-    return{ep:e,er:r};
+function defaults(ref){const f=S.finance||{},s=stored().draft||{},y=Number(S.selectedYear),now=current(),legacyStart=monthKey(y,Math.min(11,Math.max(0,N(f.raiseStartMonth))));
+return{mode:f.raiseMode||'amount',value:f.raiseMode==='target'?P(f.raiseTargetGross):P(f.raiseValue??f.raiseGross??500),start:legacyStart>=now?legacyStart:(y>parse(now).y?monthKey(y,0):add(now,1)),regular:ref.regular,fixed:ref.fixed,extraFixed:0,oneOff:0,benefit:0,ppk:f.raisePpkScenario||'salary',emp:f.raisePpkEmpScenario??ref.emp,er:f.raisePpkErScenario??ref.er,historical:false,inflation:3,annualRaise:0,business:'auto',businessMonthly:0,...s}}
+function clean(d){let x={...d};if(!modes[x.mode])x.mode='amount';if(!/^20\d\d-(0[1-9]|1[0-2])$/.test(x.start||''))x.start=current();for(let key of ['regular','fixed','value','extraFixed','oneOff','benefit','businessMonthly'])x[key]=Math.min(10000000,P(x[key]));x.emp=Math.min(4,P(x.emp));x.er=Math.min(4,P(x.er));if(x.ppk==='custom'&&x.emp>0){x.emp=Math.max(.5,x.emp);x.er=Math.max(1.5,x.er)}x.inflation=Math.max(-20,Math.min(100,N(x.inflation)));x.annualRaise=Math.max(0,Math.min(100,N(x.annualRaise)));return x}
+function solve(fn,target,min=0,max=10000000){if(fn(min)>=target)return min;let lo=min,hi=Math.min(max,Math.max(1000,target*2+min));while(hi<max&&fn(hi)<target)hi=Math.min(max,hi*2);if(fn(hi)<target)return hi;for(let i=0;i<45;i++){let x=(lo+hi)/2;if(fn(x)<target)lo=x;else hi=x}return R(hi)}
+function raiseAmount(d,ref,cum,cfg,m,engine){const regular=P(d.regular),normal=regular+P(d.fixed),fixedAlt=normal+P(d.extraFixed),ep=d.ppk==='salary'?ref.emp:d.ppk==='off'?0:d.emp,er=d.ppk==='salary'?ref.er:d.ppk==='off'||!d.emp?0:d.er,calc=g=>engine.gross(g,cum,ep,er,m,cfg),base=engine.gross(normal,cum,ref.emp,ref.er,m,cfg);
+ switch(d.mode){case'percent':return R(regular*d.value/100);case'target':return Math.max(0,R(d.value-fixedAlt));case'netDelta':return Math.max(0,R(solve(g=>calc(g).net,base.net+d.value,fixedAlt)-fixedAlt));case'netTarget':return Math.max(0,R(solve(g=>calc(g).net,d.value,fixedAlt)-fixedAlt));case'costTarget':return Math.max(0,R(solve(g=>engine.employerCost(calc(g)),d.value,fixedAlt)-fixedAlt));default:return d.value}}
+function calculate(input,ctx){
+ const d=clean(input),ref=ctx.ref,engine=ctx.engine,start=d.start,{y:sy}=parse(start),end=add(start,119),endYear=parse(end).y,base=[],alt=[];let deltaGross=null,first=null;
+ for(let y=sy;y<=endYear;y++){
+  const cfg=ctx.cfg(y);let cb=0,ca=0;
+  for(let m=0;m<12;m++){
+   const k=monthKey(y,m);if(k>end)break;
+   const obs=ctx.actual(y,m),normal=P(d.regular)+P(d.fixed),ep=obs?.ppkEmpPct??ref.emp,er=obs?.ppkErPct??ref.er,enabled=k>=start&&(!obs?.actual||d.historical),b=obs?.actual?{...obs,net:N(obs.total??obs.net)}:engine.gross(normal,cb,ep,er,m,cfg);
+   if(enabled&&deltaGross===null){deltaGross=raiseAmount(d,{...ref,emp:ep,er},ca,cfg,m,engine);first=k}
+   let a=b;
+   if(enabled){const years=Math.max(0,Math.floor((y-sy)*12+m-parse(start).m)/12),mult=Math.pow(1+d.annualRaise/100,Math.floor(years));
+    const g=R((P(d.regular)+P(deltaGross))*mult+P(d.fixed)+P(d.extraFixed)+(k===first?P(d.oneOff):0)),ae=d.ppk==='salary'?ep:d.ppk==='off'?0:d.emp,ar=d.ppk==='salary'?er:d.ppk==='off'||!d.emp?0:d.er;
+    a=engine.gross(g,ca,ae,ar,m,cfg)
+   }else if(!obs?.actual){a=engine.gross(normal,ca,ep,er,m,cfg)}
+   base.push({...b,key:k,actual:!!obs?.actual,cost:engine.employerCost(b),cum:cb+N(b.base)});
+   alt.push({...a,key:k,actual:!!obs?.actual,simulated:enabled,cost:engine.employerCost(a),cum:ca+N(a.base)});
+   cb+=N(b.base);ca+=N(a.base)
   }
-  return{ep:ppkPct(row,'ppkEmpPct'),er:ppkPct(row,'ppkErPct')};
-}
-function simulate(rs,start,mode,value,target,scenario='salary',emp=0,er=0){
-  let cum=0,base=[],alt=[];
-  for(let i=0;i<12;i++){
-    let p=scenarioPpk(rs[i],scenario,emp,er),g=num(rs[i]?.g),b=fg(g,cum,p.ep,p.er,i);
-    base.push({...b,i,g,ppkEmpPct:p.ep,ppkErPct:p.er});cum+=b.base
-  }
-  cum=0;
-  for(let i=0;i<12;i++){
-    let p=scenarioPpk(rs[i],scenario,emp,er),g0=num(rs[i]?.g),
-        add=i>=start?raiseFor(mode,value,target,g0):0,g=Math.max(0,g0+add),a=fg(g,cum,p.ep,p.er,i);
-    alt.push({...a,i,g,add,ppkEmpPct:p.ep,ppkErPct:p.er});cum+=a.base
-  }
-  return{base,alt}
-}
-function thresholdMonth(arr){
-  let cum=0;
-  for(let i=0;i<arr.length;i++){cum+=num(arr[i]?.base);if(cum>120000)return i}
-  return -1
-}
-function controlValue(mode,value,target){return mode==='target'?target:value}
-function modeSuffix(mode){return mode==='percent'?'%':'zł'}
-function compareScenarios(rs,start,mode,value,target,scenario,emp,er){
-  if(mode==='target'){
-    const base=num(rs[start]?.g),delta=Math.max(0,num(target)-base);
-    const vals=[.75,1,1.5].map(k=>base+delta*k);
-    return vals.map(v=>{
-      const s=simulate(rs,start,'target',0,v,scenario,emp,er);
-      const d=s.alt[start].net-s.base[start].net;
-      const y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
-      return{mode:'target',v,d,y,label:PLN(v)+' brutto'}
-    })
-  }
-  const baseVal=Math.max(mode==='percent'?0.1:50,num(value)||0);
-  const vals=[.75,1,1.5].map(k=>Math.round(baseVal*k*(mode==='percent'?10:1))/(mode==='percent'?10:1));
-  return vals.map(v=>{
-    const s=simulate(rs,start,mode,v,0,scenario,emp,er);
-    const d=s.alt[start].net-s.base[start].net;
-    const y=s.alt.reduce((a,r)=>a+r.net,0)-s.base.reduce((a,r)=>a+r.net,0);
-    return{mode,v,d,y,label:mode==='percent'?v.toFixed(1).replace('.',',')+'%':('+'+PLN(v)+' brutto')}
-  })
-}
-function render24(preset){
- let sec=G('salary');if(!sec)return;let anchor=G('salaryDeep23')||sec,box=G('salaryRaise24');
- if(!box){box=document.createElement('div');box.id='salaryRaise24';anchor.appendChild(box)}
- let rs=rows(preset);if(!rs.length)return;ensure();
- let start=Math.max(0,Math.min(11,num(S.finance.raiseStartMonth))),
-     mode=S.finance.raiseMode||'amount',value=num(S.finance.raiseValue),target=num(S.finance.raiseTargetGross),
-     ppkScenario=S.finance.raisePpkScenario||'salary',
-     ppkEmpScenario=num(S.finance.raisePpkEmpScenario),ppkErScenario=num(S.finance.raisePpkErScenario),
-     sim=simulate(rs,start,mode,value,target,ppkScenario,ppkEmpScenario,ppkErScenario),
-     full=simulate(rs,0,mode,value,target,ppkScenario,ppkEmpScenario,ppkErScenario),
-     base=sim.base[start],alt=sim.alt[start],delta=alt.net-base.net,
-     toYear=sim.alt.reduce((a,r)=>a+r.net,0)-sim.base.reduce((a,r)=>a+r.net,0),
-     fullYear=full.alt.reduce((a,r)=>a+r.net,0)-full.base.reduce((a,r)=>a+r.net,0),
-     grossBase=num(rs[start]?.g),grossDelta=num(alt.g)-grossBase,
-     share=grossDelta>0?delta/grossDelta*100:0,
-     mx=Math.max(1,...sim.base.map((r,i)=>Math.max(r.net,sim.alt[i].net))),
-     collapsed=!!S.finance.raiseCollapsed,
-     tBase=thresholdMonth(sim.base),tAlt=thresholdMonth(sim.alt),
-     compare=compareScenarios(rs,start,mode,value,target,ppkScenario,ppkEmpScenario,ppkErScenario),
-     displayValue=controlValue(mode,value,target);
-
- let thresholdText=tAlt<0?'Bez wejścia w 32% na samym etacie':('32% od '+FULL[tAlt]+(tBase>=0&&tAlt<tBase?' (wcześniej niż obecnie)':''));
- let ppkOn=num(alt.ppkEmpPct)>0||num(alt.ppkErPct)>0;
- let ppkStatus=ppkOn?('PPK: Ty '+num(alt.ppkEmpPct).toFixed(1).replace('.',',')+'% • firma '+num(alt.ppkErPct).toFixed(1).replace('.',',')+'%'):'PPK: wyłączone';
- let inputLabel=mode==='target'?'Docelowe brutto':(mode==='percent'?'Podwyżka procentowa':'Podwyżka brutto');
- let shownEmp=ppkScenario==='salary'?num(alt.ppkEmpPct):ppkEmpScenario;
- let shownEr=ppkScenario==='salary'?num(alt.ppkErPct):ppkErScenario;
-
- let body=`<div class="raiseBody46" style="${collapsed?'display:none':''}">
-   <div class="raiseControls24 raiseControlsNew24">
-     <label>Tryb<select id="raiseMode24">
-       <option value="amount" ${mode==='amount'?'selected':''}>kwota</option>
-       <option value="percent" ${mode==='percent'?'selected':''}>procent</option>
-       <option value="target" ${mode==='target'?'selected':''}>docelowe brutto</option>
-     </select></label>
-     <label>${inputLabel}<div class="raiseInputWrap24"><input id="raiseValue24" type="number" min="0" inputmode="decimal" step="${mode==='percent'?'0.1':'50'}" value="${displayValue}"><span>${modeSuffix(mode)}</span></div></label>
-     <label>Od miesiąca<select id="raiseMonth24">${FULL.map((m,i)=>`<option value="${i}" ${i===start?'selected':''}>${m}</option>`).join('')}</select></label>
-   </div>
-   <div class="raisePpkScenario24">
-     <label>PPK w tej symulacji
-       <select id="raisePpkScenario24">
-         <option value="salary" ${ppkScenario==='salary'?'selected':''}>jak w danych Etatu</option>
-         <option value="custom" ${ppkScenario==='custom'?'selected':''}>własny wariant</option>
-         <option value="off" ${ppkScenario==='off'?'selected':''}>bez PPK</option>
-       </select>
-     </label>
-     <label class="${ppkScenario==='custom'?'':'disabled'}">PPK Ty %
-       <input id="raisePpkEmpScenario24" type="number" min="0" max="4" step="0.1" value="${shownEmp}" ${ppkScenario==='custom'?'':'disabled'}>
-     </label>
-     <label class="${ppkScenario==='custom'?'':'disabled'}">PPK firma %
-       <input id="raisePpkErScenario24" type="number" min="1.5" max="4" step="0.1" value="${shownEr}" ${ppkScenario==='custom'?'':'disabled'}>
-     </label>
-     <small>Pracownik: 0% albo 0,5–4%; wartości poniżej 2% tylko przy spełnieniu warunku dochodowego. Firma: 1,5–4%.</small>
-   </div>
-
-   <div class="raiseMain24">
-     <div class="raiseHeadline24">
-       <small>NOWE WYNAGRODZENIE</small>
-       <strong>${PLN(alt.g)} brutto</strong>
-       <span>${PLN(alt.net)} netto <b>↑ +${PLN(delta)} / mies.</b></span><small class="raisePpkStatus24">${ppkStatus}</small>
-     </div>
-     <div class="raiseImpact24">
-       <div><small>DO KOŃCA ROKU</small><b class="green">+${PLN(toYear)}</b></div>
-       <div><small>PEŁNE 12 MIES.</small><b class="green">+${PLN(fullYear)}</b></div>
-       <div><small>Z PODWYŻKI DO NETTO</small><b>${share.toFixed(1).replace('.',',')}%</b></div>
-     </div>
-   </div>
-
-   <div class="raiseChartHeader24"><div><b>Netto miesiąc po miesiącu</b><small>zielona część = efekt podwyżki</small></div></div>
-   <div class="raiseChart24 raiseStackChart24">${sim.base.map((r,i)=>{
-     const bh=Math.max(2,r.net/mx*105),ah=Math.max(0,(sim.alt[i].net-r.net)/mx*105);
-     return `<div><div class="raiseBars24 stacked"><i class="base" style="height:${bh}px"></i><i class="gain" style="height:${ah}px"></i></div><small>${M[i]}</small></div>`
-   }).join('')}</div>
-   <div class="payLegend23"><span><i class="raiseBaseLegend24"></i>obecne netto</span><span><i class="raiseAltLegend24"></i>efekt podwyżki</span></div>
-
-   <div class="raiseDetails24">
-     <div><small>PPK TY / MIES.</small><b>+${PLN(alt.pe-base.pe)}</b><span>+${PLN((alt.pe-base.pe)*12)} / rok</span></div>
-     <div><small>PPK FIRMA / MIES.</small><b>+${PLN(alt.er-base.er)}</b><span>+${PLN((alt.er-base.er)*12)} / rok</span></div>
-     <div><small>PRÓG PODATKOWY — ETAT</small><b>${thresholdText}</b><span>bez uwzględnienia JDG</span></div>
-   </div>
-
-   <div class="raiseCompare24">
-     <div class="raiseCompareHead24"><b>Szybkie porównanie</b><small>wokół aktualnego scenariusza</small></div>
-     <div class="raiseCompareGrid24">${compare.map(x=>`<button onclick="setRaiseScenario24('${x.mode}',${x.v})"><small>${x.label}</small><b>+${PLN(x.d)} / mies.</b><span>+${PLN(x.y)} do końca roku</span></button>`).join('')}</div>
-   </div>
- </div>`;
-
- box.innerHTML=`<div class="card raiseCard24"><div class="title"><span>Symulator podwyżki <span class="pill">symulacja, bez zmiany danych</span></span><button class="btn" onclick="toggleRaise24()">${collapsed?'▾ Rozwiń':'▴ Zwiń'}</button></div>${collapsed?`<div class="raiseCollapsed46"><span>Scenariusz: <b>${mode==='percent'?displayValue+'%':PLN(displayValue)}</b></span><span>od ${FULL[start]}</span><span>${ppkStatus}</span></div>`:''}${body}</div>`;
- if(!collapsed)bind24();
-}
-function guardNumber(el,max){
- if(!el)return;
- el.onkeydown=e=>{if(['e','E','+','-'].includes(e.key))e.preventDefault()};
- el.oninput=()=>{let v=Number(el.value);if(v<0)el.value=0;if(max!=null&&v>max)el.value=max;clearTimeout(window.__raise24t);window.__raise24t=setTimeout(saveRaise24,140)};
- el.onchange=saveRaise24;
-}
-function bind24(){
- const mode=G('raiseMode24'),val=G('raiseValue24'),month=G('raiseMonth24'),
-       ppkScenario=G('raisePpkScenario24'),ppkEmp=G('raisePpkEmpScenario24'),ppkEr=G('raisePpkErScenario24');
- if(mode)mode.onchange=()=>{ensure();S.finance.raiseMode=mode.value;if(mode.value==='target'&&!num(S.finance.raiseTargetGross)){let rs=rows();let i=num(S.finance.raiseStartMonth),g=num(rs[i]?.g);S.finance.raiseTargetGross=g+num(S.finance.raiseValue||500)}save();render24()};
- if(month)month.onchange=saveRaise24;
- if(ppkScenario)ppkScenario.onchange=saveRaise24;
- guardNumber(val);
- guardNumber(ppkEmp,4);
- guardNumber(ppkEr,4);
-}
-window.renderRaise24=render24;
-window.toggleRaise24=function(){ensure();S.finance.raiseCollapsed=!S.finance.raiseCollapsed;save();render24()};
-window.saveRaise24=function(){
- ensure();
- const mode=G('raiseMode24')?.value||S.finance.raiseMode||'amount',v=num(G('raiseValue24')?.value);
- S.finance.raiseMode=mode;
- if(mode==='target')S.finance.raiseTargetGross=v;else{S.finance.raiseValue=v;S.finance.raiseGross=mode==='amount'?v:S.finance.raiseGross}
- S.finance.raiseStartMonth=num(G('raiseMonth24')?.value??S.finance.raiseStartMonth);
- S.finance.raisePpkScenario=G('raisePpkScenario24')?.value||S.finance.raisePpkScenario||'salary';
- if(G('raisePpkEmpScenario24')){
-   let ep=Math.max(0,Math.min(4,num(G('raisePpkEmpScenario24').value)));
-   if(ep>0&&ep<0.5)ep=0.5;
-   S.finance.raisePpkEmpScenario=ep;
  }
- if(G('raisePpkErScenario24')){
-   let er=Math.max(1.5,Math.min(4,num(G('raisePpkErScenario24').value)));
-   S.finance.raisePpkErScenario=er;
- }
- save();render24()
-};
-window.setRaiseScenario24=function(mode,v){
- ensure();S.finance.raiseMode=mode;
- if(mode==='target')S.finance.raiseTargetGross=v;else{S.finance.raiseValue=v;if(mode==='amount')S.finance.raiseGross=v}
- save();render24()
-};
-let style46=document.createElement('style');style46.textContent='.raiseCollapsed46{display:flex;gap:14px;flex-wrap:wrap;color:#6f7b8d;font-size:11px}.raiseCollapsed46 b{color:#1d2b43}.raiseBody46{margin-top:10px}';document.head.appendChild(style46);
-ensure();const prev=window.render;if(typeof prev==='function')window.render=function(){prev();render24()};
+ const pairs=base.map((b,i)=>({key:b.key,b,a:alt[i],delta:R(alt[i].net-b.net)})),since=pairs.filter(r=>r.key>=start),rolling=since.slice(0,12),toYear=since.filter(r=>parse(r.key).y===sy),firstPair=since.find(r=>r.a.simulated)||since[0];
+ const annual=[];for(let y=sy;y<=endYear;y++){const p=pairs.filter(r=>parse(r.key).y===y);if(p.length!==12)continue;const cfg=ctx.cfg(y),biz=ctx.business?.(y,d)||{base:0},bb=sum(p,x=>x.b.base),ab=sum(p,x=>x.a.base),bt=engine.annualTax(bb+biz.base,cfg),at=engine.annualTax(ab+biz.base,cfg),deltaPit=R(at-bt),withheld=sum(p,x=>x.a.pit-x.b.pit);
+ annual.push({year:y,base:bb,alt:ab,business:biz.base,threshold:cfg.threshold,baseTax:bt,altTax:at,extraTax:deltaPit,withheld,settlement:R(deltaPit-withheld),netGain:sum(p,x=>x.delta),afterSettlement:R(sum(p,x=>x.delta)-(deltaPit-withheld)),baseCross:p.find(x=>x.b.cum>cfg.threshold)?.key,altCross:p.find(x=>x.a.cum>cfg.threshold)?.key})}
+ const totals=rows=>({gain:sum(rows,r=>r.delta),gross:sum(rows,r=>r.a.g-r.b.g),employee:sum(rows,r=>r.a.pe-r.b.pe),employer:sum(rows,r=>r.a.er-r.b.er),cost:sum(rows,r=>r.a.cost-r.b.cost),benefits:R(rows.filter(x=>x.a.simulated).length*d.benefit)});
+ return{d,first:firstPair,pairs,since,rolling,toYear,annual,deltaGross:deltaGross??0,year:totals(toYear),next12:totals(rolling),horizons:[12,36,60,120].map(n=>({months:n,...totals(since.slice(0,n)),real:R(sum(since.slice(0,n),(r)=>r.delta/Math.pow(1+d.inflation/100,Math.floor((parse(r.key).y-sy)*12+parse(r.key).m-parse(start).m)/12)))}))}
+}
+function context(){const p=preset,ref=source,years=new Map([[+S.selectedYear,p?.rows||[]]]);return{ref,engine:W.mfPayroll66,cfg:cfgFor,actual(y,m){if(!years.has(y)){let rs=[];if(S.years?.[y]?.salary?.some(r=>P(r.net)+P(r.bonus)>0)){let old=S.selectedYear;try{S.selectedYear=y;W.mfTaxSync41?.(y);rs=W.sal().rows||[]}finally{S.selectedYear=old;W.mfTaxSync41?.(old)}}years.set(y,rs)}return years.get(y)?.[m]?.actual?years.get(y)[m]:null},business(y,d){return W.mfTaxScenario44?.businessBase(y,d.business==='manual'?d.businessMonthly:null)||{base:0}}}}
+const field=(label,id,v,type='number',attrs='')=>'<label>'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(v)+'" '+attrs+'></label>',select=(label,id,opts,v)=>'<label>'+label+'<select id="'+id+'">'+Object.entries(opts).map(([k,t])=>'<option value="'+esc(k)+'" '+(k===String(v)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
+const tile=(l,v,h='')=>'<div class="r66tile"><small>'+l+'</small><b>'+v+'</b>'+(h?'<span>'+h+'</span>':'')+'</div>',grid=a=>'<div class="r66grid">'+a.join('')+'</div>',table=(heads,rows)=>'<div class="r66scroll"><table class="r66table"><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+function controls(d){return '<div class="r66form">'+select('Tryb','r66mode',modes,d.mode)+field('Kwota / %','r66value',d.value,'number','min="0" step="0.01"')+field('Od miesiąca wypłaty','r66start',d.start,'month')+field('Brutto zasadnicze','r66regular',d.regular,'number','min="0" step="0.01"')+field('Premia stała brutto','r66fixed',d.fixed,'number','min="0" step="0.01"')+field('Dodatkowa premia stała','r66extraFixed',d.extraFixed,'number','min="0"')+field('Jednorazowa premia brutto','r66oneOff',d.oneOff,'number','min="0"')+field('Dodatkowe benefity / mies.','r66benefit',d.benefit,'number','min="0"')+select('PPK po podwyżce','r66ppk',{salary:'Jak w Etacie',custom:'Własny wariant',off:'Bez PPK'},d.ppk)+field('PPK pracownik %','r66emp',d.emp,'number','min="0" max="4" step="0.1"')+field('PPK pracodawca %','r66er',d.er,'number','min="0" max="4" step="0.1"')+field('Podwyżki roczne %','r66annualRaise',d.annualRaise,'number','min="0" max="100" step="0.1"')+field('Inflacja przyjęta %','r66inflation',d.inflation,'number','min="-20" max="100" step="0.1"')+select('Dochód JDG do PIT','r66business',{auto:'Dane i prognoza JDG',manual:'Własna prognoza'},d.business)+field('Dochód JDG / mies. w prognozie','r66businessMonthly',d.businessMonthly,'number','min="0" step="100"')+'</div><label class="r66check"><input id="r66historical" type="checkbox" '+(d.historical?'checked':'')+'> Historyczny wariant „co by było” (nie zmienia zapisanych wypłat)</label><p class="muted">'+esc(source.label)+' • Podwyżka procentowa dotyczy tylko zasadniczego. Benefity pokazujemy osobno, bez modelowania ich podatków.</p><div class="actions"><button class="btn primary" onclick="mfRaise66.update()">Przelicz</button><button class="btn" onclick="mfRaise66.saveDraft()">Zapisz ustawienia</button><button class="btn" onclick="mfRaise66.saveScenario()">Zapisz wariant</button><button class="btn" onclick="mfRaise66.resetBase()">Użyj danych Etatu</button></div>'}
+function read(){if(!G('r66mode'))return draft;let v={...draft};for(const k of ['mode','value','start','regular','fixed','extraFixed','oneOff','benefit','ppk','emp','er','annualRaise','inflation','business','businessMonthly']){const el=G('r66'+k);if(el)v[k]=el.value}v.historical=!!G('r66historical')?.checked;return clean(v)}
+function chart(a,b,opts={}){return W.mfDebtCharts65?.chart(a,'net',b,opts)||''}
+function history(){const rows=preset?.rows?.filter(r=>r.actual)||[],net=rows.map(r=>N(r.total??r.net)),sorted=[...net].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2),median=sorted.length?(sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2):0,normal=rows.filter(r=>!P(r.b)),byYear=Object.keys(S.years||{}).sort().map(y=>{const a=S.years[y]?.salary||[],v=a.filter(r=>P(r.net)+P(r.bonus)>0);return {y,count:v.length,total:sum(v,r=>N(r.net)+N(r.bonus)),avg:mean(v.map(r=>N(r.net)+N(r.bonus)))}}),first=byYear.find(y=>y.count),latest=byYear.filter(y=>y.count).at(-1);
+return grid([tile('Średnie netto',PLN(mean(net))),tile('Mediana netto',PLN(median)),tile('Średnia bez wpisanej premii',PLN(mean(normal.map(r=>N(r.total))))),tile('Najwyższa wypłata',PLN(Math.max(0,...net))),tile('Najniższa wypłata',PLN(net.length?Math.min(...net):0)),tile('Wzrost średniej od początku',first&&latest&&first.avg?((latest.avg/first.avg-1)*100).toFixed(1)+'%':'—'),tile('Szacowana stawka zasadnicza brutto',PLN(source.regular/source.hours)+'/h'),tile('Premie netto w roku',PLN(sum(rows,r=>r.b)))])+table(['Rok','Liczba wypłat','Wpisane netto','Średnia','Zmiana średniej r/r'],byYear.map((r,i)=>[r.y,r.count,PLN(r.total),PLN(r.avg),i&&byYear[i-1].avg&&r.count?((r.avg/byYear[i-1].avg-1)*100).toFixed(1)+'%':'—']))+'<p class="muted">Dane wpisane, według roku wypłaty. Nie rekonstruujemy niewpisanych premii ani historycznych zmian stawki zasadniczej.</p>'}
+function results(){let h=G('r66result');if(!h)return;W.mfDebtCharts65?.reset();if(G('r66emp'))G('r66emp').disabled=draft.ppk!=='custom';if(G('r66er'))G('r66er').disabled=draft.ppk!=='custom';if(G('r66businessMonthly'))G('r66businessMonthly').disabled=draft.business!=='manual';if(active==='history'){h.innerHTML=history();return}
+ if(!P(draft.regular)&&!P(draft.fixed)){h.innerHTML='<p class="muted">Wpisz wynagrodzenie bazowe brutto albo uzupełnij dane Etatu.</p>';return}
+ const ctx=context(),r=calculate(draft,ctx);last=r;const first=r.first,b=first?.b||{},a=first?.a||{},y=r.annual[0]||{},n=r.next12;
+ if(active==='tax'){h.innerHTML=grid([tile('Dochód JDG do PIT',PLN(y.business)),tile('Podstawa etat + JDG przed',PLN(N(y.base)+N(y.business))),tile('Podstawa etat + JDG po',PLN(N(y.alt)+N(y.business))),tile('Zmiana łącznego PIT',sign(y.extraTax)),tile('Zmiana zaliczek z etatu',sign(y.withheld)),tile('Szacunek różnicy rozliczenia rocznego',sign(y.settlement))])+table(['Rok','Podstawa przed','Podstawa po','JDG','Dodatkowy PIT','Efekt netto po rozliczeniu'],r.annual.slice(0,5).map(x=>[x.year,PLN(x.base+x.business),PLN(x.alt+x.business),PLN(x.business),sign(x.extraTax),sign(x.afterSettlement)]))+'<p class="muted">Estymacja według ustawień podatkowych roku i dostępnych danych; bez ulg, innych dochodów i niestandardowych składek. Zaliczki pracodawcy nie obejmują JDG. Brak danych firmy nie oznacza potwierdzonego zera dochodu.</p>';return}
+ if(active==='compare'){const saved=stored().scenarios||[],items=[...saved.map((x,i)=>({...x,i})),...([.75,1,1.5].map(k=>({name:'Wariant '+Math.round(k*100)+'%',draft:{...draft,value:R(draft.value*k)},i:null})))];h.innerHTML=table(['Wariant','Pierwsze netto','Różnica netto / mies.','12 mies.','Koszt pracodawcy / 12 mies.','Akcje'],items.map(x=>{const a=calculate(x.draft,ctx);return[esc(x.name),PLN(a.first?.a.net),sign(a.first?.delta),sign(a.next12.gain),sign(a.next12.cost),x.i==null?'—':'<button class="btn" onclick="mfRaise66.load('+x.i+')">Wybierz</button> <button class="btn danger" onclick="mfRaise66.remove('+x.i+')">Usuń</button>']}))+'<p class="muted">Warianty są wyłącznie symulacjami. Laboratorium może wykorzystać wynik netto, bez nadpisywania danych Etatu.</p>';return}
+ if(active==='long'){const a=r.since.map(q=>({key:q.key,net:q.a.net})),b=r.since.map(q=>({key:q.key,net:q.b.net}));h.innerHTML=chart(a,b,{title:'Wynagrodzenie netto w kolejnych latach',label:'Scenariusz',baseLabel:'Bez podwyżki',differenceLabel:'Różnica netto'})+table(['Okres','Wzrost netto nominalnie','Realna wartość wzrostu*','Wzrost brutto','Dodatkowe PPK'],r.horizons.map(x=>[x.months/12+' lat',sign(x.gain),sign(x.real),sign(x.gross),sign(x.employee+x.employer)]))+'<p class="muted">* W złotych z początku symulacji według wpisanej inflacji. Przyszłe parametry podatkowe zachowują ostatnie znane ustawienia, jeśli nie wpisano nowych.</p>';W.mfDebtCharts65?.mount(h);return}
+ h.innerHTML=grid([tile('Nowe brutto',PLN(a.g),'od '+(first?.key||draft.start)),tile('Nowe netto',PLN(a.net),sign(first?.delta)+' w pierwszym miesiącu'),tile('Efekt do końca roku',sign(r.year.gain)),tile('Efekt kolejnych 12 miesięcy',sign(n.gain)),tile('Koszt pracodawcy / miesiąc',PLN(a.cost),sign(N(a.cost)-N(b.cost))),tile('PPK — zmiana 12 mies.',sign(n.employee+n.employer),'Ty '+sign(n.employee)+' · firma '+sign(n.employer)),tile('Próg PIT — Etat',y.altCross||'Nie przekroczono','baza: '+(y.baseCross||'—')),tile('Benefity dodatkowe / 12 mies.',PLN(n.benefits),'poza wynagrodzeniem netto'),tile('Kolejne 12 mies. brutto',sign(n.gross))])+chart(r.rolling.map(x=>({key:x.key,net:x.a.net})),r.rolling.map(x=>({key:x.key,net:x.b.net})),{title:'Netto — miesiąc po miesiącu',label:'Po podwyżce',baseLabel:'Bez podwyżki',differenceLabel:'Różnica netto'})+table(['Miesiąc','Netto przed','Netto po','Różnica','Brutto po','PIT po'],r.rolling.map(q=>[q.key,PLN(q.b.net),PLN(q.a.net),sign(q.delta),PLN(q.a.g),PLN(q.a.pit)]))+'<div class="actions"><button class="btn" onclick="mfRaise66.debt()">Przenieś do symulatora nadpłat</button><button class="btn" onclick="mfRaise66.lab()">Utwórz wariant w Laboratorium</button></div><p class="muted">Symulacja niezależna od faktycznych wypłat. Dodatkowe środki są szacowane — nie są automatycznie zapisane ani wydane.</p>';
+ W.mfDebtCharts65?.mount(h)
+}
+function update(){clearTimeout(timer);draft=read();results()}
+function renderBody(){if(!host)return;host.innerHTML='<section class="card raiseCard24 r66"><div class="title"><span>Centrum wynagrodzenia</span><button class="btn" onclick="toggleRaise24()">'+(collapsed?'▾ Rozwiń':'▴ Zwiń')+'</button></div>'+(collapsed?'<p class="muted">Symulator podwyżki i negocjacji, porównanie wynagrodzeń oraz skutków podatkowych.</p>':'<div class="r66tabs">'+[['sim','Symulator'],['tax','Etat + JDG'],['compare','Warianty'],['long','Wieloletnia prognoza'],['history','Historia']].map(([k,t])=>'<button class="btn '+(active===k?'primary':'')+'" onclick="mfRaise66.tab(\''+k+'\')">'+t+'</button>').join('')+'</div>'+controls(draft)+'<div id="r66result"></div>')+'</section>';
+ if(collapsed)return;host.querySelectorAll('input,select').forEach(el=>{el.addEventListener('change',update);if(el.type==='number')el.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(update,250)})});results()}
+function render24(p){let sec=G('salary'),anchor=G('salaryDeep23')||sec;if(!anchor)return;host=G('salaryRaise24');if(!host){host=document.createElement('div');host.id='salaryRaise24';anchor.appendChild(host)}preset=p||preset||null;source=reference(preset);if(!draft||cacheKey!==String(S.selectedYear)){draft=clean(defaults(source));cacheKey=String(S.selectedYear);collapsed=stored().collapsed??S.finance?.raiseCollapsed??true}renderBody()}
+function state(){S.finance||={};return S.finance.raise66||=( {scenarios:[]} )}
+W.renderRaise24=render24;W.toggleRaise24=function(){if(!collapsed)draft=read();collapsed=!collapsed;state().collapsed=collapsed;save();renderBody()};
+W.mfRaise66={calculate,clean,reference,solve,update,tab(k){draft=read();active=k;renderBody()},saveDraft(){draft=read();state().draft={...draft};save();results()},saveScenario(){draft=read();let name=prompt('Nazwa wariantu','Podwyżka '+draft.value);if(!name?.trim())return;let c=state();c.scenarios||=[];c.scenarios.push({name:name.trim(),draft:{...draft}});save();active='compare';renderBody()},load(i){const x=stored().scenarios?.[i];if(x){draft=clean(x.draft);active='sim';renderBody()}},remove(i){if(confirm('Usunąć zapisany wariant symulacji?')){state().scenarios.splice(i,1);save();results()}},resetBase(){draft={...draft,regular:source.regular,fixed:source.fixed};renderBody()},debt(){update();if(!last)return;let v=Math.max(0,last.first?.delta||0),p=prompt('Jaki procent pierwszego miesięcznego wzrostu netto przeznaczyć na symulację nadpłaty? 0–100','50');if(p===null)return;W.mfDebt64?.openRaiseScenario?.(R(v*Math.min(100,P(p))/100),draft.start)},lab(){update();if(!last)return;W.mfLab55?.openRaiseScenario?.(last.next12.gain/12)}};
 })();

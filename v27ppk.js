@@ -8,15 +8,15 @@ const rpln=v=>Math.round(num(v));
 const legacyEmp=()=>S.settings?.ppkEmp!=null?Math.max(0,num(S.settings.ppkEmp)):2;
 const legacyEr=()=>S.settings?.ppkEr!=null?Math.max(0,num(S.settings.ppkEr)):1.5;
 function pctFor(row,key,def){return row&&row[key]!=null?Math.max(0,num(row[key])):def}
-function rawTax(base){let t=num(S.settings.threshold)||120000;return base<=t?base*.12:t*.12+(base-t)*.32}
-function pitAdvance(prevBase,monthBase,monthIndex){
-  let annualReduction=Math.max(0,num(S.settings.reduction));
+function rawTax(base,cfg=S.settings){let t=num(cfg.threshold)||120000;return base<=t?base*.12:t*.12+(base-t)*.32}
+function pitAdvance(prevBase,monthBase,monthIndex,cfg=S.settings){
+  let annualReduction=Math.max(0,num(cfg.reduction));
   let monthlyReduction=annualReduction/12;
-  let prevDue=rpln(Math.max(0,rawTax(prevBase)-monthlyReduction*monthIndex));
-  let currDue=rpln(Math.max(0,rawTax(prevBase+monthBase)-monthlyReduction*(monthIndex+1)));
+  let prevDue=rpln(Math.max(0,rawTax(prevBase,cfg)-monthlyReduction*monthIndex));
+  let currDue=rpln(Math.max(0,rawTax(prevBase+monthBase,cfg)-monthlyReduction*(monthIndex+1)));
   return Math.max(0,currDue-prevDue);
 }
-function fg35(g,prevBase,empPct=legacyEmp(),erPct=legacyEr(),monthIndex=0){
+function fg35(g,prevBase,empPct=legacyEmp(),erPct=legacyEr(),monthIndex=0,cfg=S.settings){
   g=r2(g);
   let ep=Math.max(0,num(empPct)),rp=Math.max(0,num(erPct));
   // Składki pracownika są liczone i zaokrąglane osobno jak na liście płac.
@@ -27,9 +27,9 @@ function fg35(g,prevBase,empPct=legacyEmp(),erPct=legacyEr(),monthIndex=0){
   let pe=r2(g*ep/100);
   let er=r2(g*rp/100);
   // Wpłata pracodawcy do PPK jest przychodem podatkowym, ale nie zwiększa brutto do ZUS.
-  let kup=Math.max(0,num(S.settings.kup));
+  let kup=Math.max(0,num(cfg.kup));
   let base=rpln(Math.max(0,g-social-kup+er));
-  let pit=pitAdvance(Math.max(0,num(prevBase)),base,monthIndex);
+  let pit=pitAdvance(Math.max(0,num(prevBase)),base,monthIndex,cfg);
   let netBeforePpk=r2(Math.max(0,g-social-health-pit));
   let net=r2(Math.max(0,netBeforePpk-pe));
   return{g,net,netBeforePpk,base,pe,er,pit,ppkEmpPct:ep,ppkErPct:rp,pension,disability,sickness,social,healthBase,health,kup};
@@ -96,9 +96,9 @@ function ensurePayrollProfile35(){
     if(typeof save==='function')save();
   }
 }
-window.fg=fg35;window.fn=fn35;window.sal=sal35;window.months=months35;
-window.saveS=function(i){let r=Y().salary[i];r.net=G('n'+i).value===''?null:+G('n'+i).value;r.bonus=G('b'+i).value===''?null:+G('b'+i).value;r.ppkEmployeePct=nullable(G('ppe'+i).value);r.ppkEmployerPct=nullable(G('ppr'+i).value);delete r.ppkEmployee;delete r.ppkEmployer;r.locked=true;save();window.renderSalaryLocal37?.()||render()};
+window.mfPayroll66={gross:fg35,employerCost,annualTax:(base,cfg=S.settings)=>Math.max(0,rawTax(Math.max(0,base),cfg)-num(cfg.reduction))};window.fg=fg35;window.fn=fn35;window.sal=sal35;window.months=months35;
+window.saveS=function(i){let r=Y().salary[i];r.net=G('n'+i).value===''?null:+G('n'+i).value;r.bonus=G('b'+i).value===''?null:+G('b'+i).value;r.ppkEmployeePct=nullable(G('ppe'+i).value);r.ppkEmployerPct=nullable(G('ppr'+i).value);delete r.ppkEmployee;delete r.ppkEmployer;r.locked=true;save();typeof window.renderSalaryLocal37==='function'?window.renderSalaryLocal37():render()};
 function apply35(preset){try{ensurePayrollProfile35();let p=preset||window.sal();renderSummary35(p);months35(p);renderPpk35(p);cleanSettings35()}catch(e){console.error('Etat 3.5',e)}}
-window.renderSalary27=apply35;window.toggleS=function(i){Y().salary.forEach((m,j)=>m.locked=j===i?!m.locked:true);save();window.renderSalaryLocal37?.()||render()};window.lockAll=function(){Y().salary.forEach(x=>x.locked=true);save();window.renderSalaryLocal37?.()||render()};const prev=window.render;if(typeof prev==='function')window.render=function(){prev();apply35()};
+window.renderSalary27=apply35;window.toggleS=function(i){Y().salary.forEach((m,j)=>m.locked=j===i?!m.locked:true);save();typeof window.renderSalaryLocal37==='function'?window.renderSalaryLocal37():render()};window.lockAll=function(){Y().salary.forEach(x=>x.locked=true);save();typeof window.renderSalaryLocal37==='function'?window.renderSalaryLocal37():render()};const prev=window.render;if(typeof prev==='function')window.render=function(){prev();apply35()};
 
 })();

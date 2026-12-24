@@ -9,7 +9,7 @@ function safe59(name,fn){try{return fn?.()}catch(e){try{console.error('[MF 5.8] 
 function active59(){return document.querySelector('.view.active')?.id||perf.lastView||'home'}
 function activate59(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.nav button[data-v]').forEach(x=>x.classList.toggle('active',x.dataset.v===v));perf.lastView=v;try{scrollTo(0,0)}catch{}}
 function renderLegacyHome59(){perf.fallbacks++;safe59('legacy home details',legacyRender);safe59('home forecast charts',()=>window.renderForecast26?.());safe59('home tax/company',()=>window.renderTaxSuite44?.())}
-function renderHome59(){safe59('Home data',legacyRender);safe59('Home forecast charts',()=>window.renderForecast26?.());safe59('Home tax/company',()=>window.renderTaxSuite44?.());safe59('Mission Control',()=>window.mfMission57?.render?.());safe59('Podgląd zadłużenia',()=>window.mfDebt64?.preview?.())}
+function renderHome59(){if(G('todayBadge'))G('todayBadge').textContent='dziś: '+TODAY;safe59('Home forecast charts',()=>window.renderForecast26?.());safe59('Home tax/company',()=>window.renderTaxOnly44?.());safe59('Dzisiaj',()=>window.mfControl51?.renderToday?.(TODAY.slice(0,7)));safe59('Mission Control',()=>window.mfMission57?.render?.());safe59('Podgląd zadłużenia',()=>window.mfDebt64?.preview?.())}
 function renderSalary59(){safe59('Etat',()=>window.renderSalaryLocal37?.())}
 function renderCompany59(){safe59('Firma',()=>window.company?.(window.comp?.()));safe59('Firma tax summary',()=>window.renderCompanySummary44?.())}
 function renderBusiness59(){
@@ -35,7 +35,7 @@ function renderSettings59(){
  safe59('Lab settings',()=>window.mfLab55?.renderSettings?.());
  safe59('Autopilot settings',()=>window.mfAutopilot56?.renderSettings?.());
  safe59('UX settings',()=>window.mfUx47?.renderSmoke?.());
- renderKernelDiag59()
+ renderKernelDiag59();window.mfBackup66?.settings?.()
 }
 function renderKernelDiag59(){
  let h=G('settings');if(!h)return;G('kernel59')?.remove();let b=document.createElement('div');b.id='kernel59';b.className='card';

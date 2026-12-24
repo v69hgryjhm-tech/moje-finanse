@@ -47,7 +47,7 @@ function select(root,s,index){
  const cross=q(root,'[data-d65-cross]');cross?.setAttribute('x1',x);cross?.setAttribute('x2',x);
  for(const [i,v] of [[0,a],[1,b]]){const dot=q(root,'[data-d65-dot="'+i+'"]');if(dot){dot.setAttribute('visibility',v==null?'hidden':'visible');if(v!=null){dot.setAttribute('cx',x);dot.setAttribute('cy',Y(v))}}}
  const input=q(root,'[data-d65-pick]');input.value=dates.indexOf(t);input.setAttribute('aria-valuetext',fmtDate(t));const read=q(root,'.d65read');
- read.innerHTML='<div class="d65date">'+fmtDate(t)+'</div><div class="d65values"><span><small>'+esc(s.labels[0])+'</small><b>'+(a==null?'—':money(a))+'</b></span>'+(s.lines[1].length&&s.showBase?'<span><small>'+esc(s.labels[1])+'</small><b>'+(b==null?'—':money(b))+'</b></span>':'')+(a!=null&&b!=null?'<span><small>Różnica salda (wybrany − obecny)</small><b>'+money(a-b)+'</b></span>':'')+'</div>';
+ read.innerHTML='<div class="d65date">'+fmtDate(t)+'</div><div class="d65values"><span><small>'+esc(s.labels[0])+'</small><b>'+(a==null?'—':money(a))+'</b></span>'+(s.lines[1].length&&s.showBase?'<span><small>'+esc(s.labels[1])+'</small><b>'+(b==null?'—':money(b))+'</b></span>':'')+(a!=null&&b!=null?'<span><small>'+esc(s.opts.differenceLabel||'Różnica salda (wybrany − obecny)')+'</small><b>'+money(a-b)+'</b></span>':'')+'</div>';
 }
 function mount(host){if(!host?.querySelectorAll)return;if(typeof ResizeObserver==='function'){observer=new ResizeObserver(entries=>{for(const e of entries){const s=states.get(e.target.dataset.d65);if(s&&e.contentRect.width>0)draw(e.target,s)}})}
  for(const root of host.querySelectorAll('[data-d65]')){const s=states.get(root.dataset.d65);if(s){draw(root,s);observer?.observe(root)}}

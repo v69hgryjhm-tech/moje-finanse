@@ -46,6 +46,10 @@ function combined(y){
  return{rows,threshold:N(S.settings?.threshold)||120000,lastActual,avgTaxable};
 }
 window.mfCombinedTax44=combined;
+// Estimates only: reuse the same company taxable-income calculation, without modifying original rows.
+function businessBase66(y,monthlyOverride=null){const rows=S.years?.[String(y)]?.company||[],actual=rows.filter(rowActual).map(r=>N(companySummary(JSON.parse(JSON.stringify(r))).taxable)),prior=Object.keys(S.years||{}).filter(k=>+k<y).sort().reverse().map(k=>(S.years[k]?.company||[]).filter(rowActual)).find(a=>a.length)||[],basis=actual.length?actual:prior.map(r=>N(companySummary(JSON.parse(JSON.stringify(r))).taxable)),avg=basis.length?basis.reduce((a,b)=>a+b,0)/basis.length:0,now=new Date();let total=0,forecast=0;for(let i=0;i<12;i++){const r=rows[i];if(rowActual(r))total+=N(companySummary(JSON.parse(JSON.stringify(r))).taxable);else if(y>now.getFullYear()||(y===now.getFullYear()&&i>=now.getMonth())){const v=monthlyOverride==null?avg:N(monthlyOverride);total+=v;forecast+=v}}return{base:Math.max(0,R2(total)),forecast:R2(forecast),actualCount:actual.length}}
+window.mfTaxScenario44={businessBase:businessBase66};
+
 
 function niceStep(max,target=4){
  const raw=Math.max(1,N(max))/target,p=Math.pow(10,Math.floor(Math.log10(raw))),q=raw/p;

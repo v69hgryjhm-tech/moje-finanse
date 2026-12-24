@@ -2,7 +2,7 @@ name: App smoke test
 
 on:
   push:
-    branches: [main]
+    branches: [main, candidate-5.11.0]
   pull_request:
     branches: [main]
 
@@ -82,3 +82,17 @@ jobs:
 
       - name: Interactive debt charts
         run: node tests/debt-charts-65.cjs
+
+      - name: Remuneration scenarios
+        run: node tests/raise-66.cjs
+
+      - name: Pre-upgrade snapshot protection
+        run: node tests/backup-66.cjs
+
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Full browser regression (synthetic data)
+        run: node tests/browser-66.cjs

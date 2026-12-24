@@ -35,14 +35,14 @@ function salaryForWork(workKey){
  const x=hits[hits.length-1],result=salaryResultForPayment(x.paymentKey);
  return{...x,result}
 }
-function actualWorkYear(y){
+function actualWorkYear(y,preset){
  const old=S.selectedYear;
- try{S.selectedYear=y;window.mfTaxSync41?.(y);const raw=Y().salary||[],results=sal().rows||[];
+ try{S.selectedYear=y;window.mfTaxSync41?.(y);const raw=Y().salary||[],results=preset?.rows||sal().rows||[];
  return Array.from({length:12},(_,m)=>{const k=key(y,m),result=results[m]||null;return{workKey:k,paymentKey:k,row:raw[m]||null,result,actual:!!result?.actual,total:N(result?.total)}})
  }finally{S.selectedYear=old;window.mfTaxSync41?.(old)}
 }
-function workSummary(y){
- const rows=actualWorkYear(y),actual=rows.filter(x=>x.actual),forecast=rows.filter(x=>!x.actual);
+function workSummary(y,preset){
+ const rows=actualWorkYear(y,preset),actual=rows.filter(x=>x.actual),forecast=rows.filter(x=>!x.actual);
  const sum=(arr,key)=>arr.reduce((a,x)=>a+N(x.result?.[key]),0);
  return{
   rows,actual,forecast,
@@ -64,14 +64,14 @@ function decorateSalaryCards(){
  document.querySelectorAll('#months .salaryPeriod61').forEach(e=>e.remove());
 }
 function attachSave(){}
-function renderWorkSummary61(){
+function renderWorkSummary61(preset){
  const sec=document.getElementById('salary');if(!sec)return;
  let box=document.getElementById('workSummary61');if(!box){box=document.createElement('div');box.id='workSummary61';let anchor=document.getElementById('salarySummary28');anchor?.insertAdjacentElement('afterend',box)}
  if(!box)return;
- let x=workSummary(S.selectedYear),last=x.actual.at(-1);
+ let x=workSummary(S.selectedYear,preset),last=x.actual.at(-1);
  box.innerHTML='<div class="card"><div class="title">Etat — rok wpisania <span class="pill">styczeń–grudzień</span></div><div class="grid"><div class="tile"><small>WPISANE W '+S.selectedYear+'</small><b>'+new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(x.total)+'</b></div><div class="tile"><small>PROGNOZA ZA CAŁY ROK</small><b>'+new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(x.yearTotal)+'</b><span>w tym prognoza '+new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(x.forecastTotal)+'</span></div><div class="tile"><small>MIESIĄCE Z DANYMI</small><b>'+x.count+'/12</b></div><div class="tile"><small>OSTATNI WPISANY MIESIĄC</small><b>'+(last?label(last.workKey):'—')+'</b><span>'+(last?'wypłata '+label(last.paymentKey):'')+'</span></div></div><p class="muted">Podsumowanie obejmuje wpisy od stycznia do grudnia wybranego roku, bez przesuwania między latami.</p></div>'
 }
-function refresh(){decorateSalaryCards();renderWorkSummary61()}
+function refresh(preset){decorateSalaryCards();renderWorkSummary61(preset)}
 window.mfSalaryPeriod61={payKey,defaultWorkKey,workKeyForRow,salaryForWork,actualWorkYear,workSummary,label,refresh};
 window.renderSalaryPeriod61=refresh;
 window.addEventListener('finance-modules-ready',()=>{},{once:true});
