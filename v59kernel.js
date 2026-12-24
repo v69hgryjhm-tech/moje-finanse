@@ -4,7 +4,7 @@
 const VERSION=window.MF_VERSION||'5.10.0',G=id=>document.getElementById(id);
 const legacyRender=window.render,legacyShow=window.show;
 const perf=window.__mfKernel59||(window.__mfKernel59={renders:0,navigations:0,fallbacks:0,lastView:'home',lastMs:0});
-function setVersion59(){document.title='Moje Finanse '+VERSION;let h=document.querySelector('.top small');if(h)h.innerHTML='<span id="headerYear">'+(typeof S!=='undefined'?S.selectedYear:'')+'</span> • wersja '+VERSION;document.documentElement.dataset.appVersion=VERSION;['yearNavHome','yearNavSalary','yearNavCompany'].forEach(id=>{const el=G(id);if(el)el.textContent=S.selectedYear})}
+function setVersion59(){document.title='Moje Finanse '+VERSION;let h=document.querySelector('.top small');if(h)h.innerHTML='<span id="headerYear">'+(typeof S!=='undefined'?S.selectedYear:'')+'</span> • wersja '+VERSION;document.documentElement.dataset.appVersion=VERSION;['yearNavHome','yearNavSalary','yearNavRaises','yearNavCompany'].forEach(id=>{const el=G(id);if(el)el.textContent=S.selectedYear})}
 function safe59(name,fn){try{return fn?.()}catch(e){try{console.error('[MF 5.8] '+name,e)}catch{}return null}}
 function active59(){return document.querySelector('.view.active')?.id||perf.lastView||'home'}
 function activate59(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('.nav button[data-v]').forEach(x=>x.classList.toggle('active',x.dataset.v===v));perf.lastView=v;try{scrollTo(0,0)}catch{}}
@@ -46,6 +46,7 @@ function renderView59(v){
  switch(v){
   case 'home':renderHome59();break;
   case 'salary':renderSalary59();break;
+  case 'raises':safe59('Podwyżki',()=>window.renderRaise24?.(window.sal?.()));break;
   case 'company':renderCompany59();break;
   case 'businessplus':renderBusiness59();break;
   case 'accounting':safe59('Dla księgowej',()=>window.renderAccounting50?.());break;

@@ -19,7 +19,7 @@ for(const file of scripts){
 }
 try{ JSON.parse(read('manifest.json')); }catch(e){ failures.push('manifest.json: '+e.message); }
 
-const requiredIds=['home','salary','loans','businessplus','control','lab','investments','review','autopilot','capacity','watch','tax','settings','earningsChart','homeTaxSvg','taxSvg','loanList','businessPlusBody','controlBody51','labBody55','investmentsBody55','reviewBody55','autopilotBody56','capacityBody56','watchBody56'];
+const requiredIds=['home','salary','raises','loans','businessplus','control','lab','investments','review','autopilot','capacity','watch','tax','settings','earningsChart','homeTaxSvg','taxSvg','loanList','businessPlusBody','controlBody51','labBody55','investmentsBody55','reviewBody55','autopilotBody56','capacityBody56','watchBody56'];
 for(const id of requiredIds){
   if(!html.includes('id="'+id+'"')) failures.push('Brak kontenera #'+id);
 }

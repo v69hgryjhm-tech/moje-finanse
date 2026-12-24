@@ -6,9 +6,9 @@ const src=fs.readFileSync('v59kernel.js','utf8');
 const html=fs.readFileSync('index.html','utf8');
 new Function(src);
 
-let ready=null, salary=0, accounting=0, business=0, loans=0, legacy=0, forecast=0;
+let ready=null, salary=0, raises=0, accounting=0, business=0, loans=0, legacy=0, forecast=0;
 const release=html.match(/window\.MF_VERSION='(\d+\.\d+\.\d+)'/)?.[1];
-const years=Object.fromEntries(['yearNavHome','yearNavSalary','yearNavCompany'].map(id=>[id,{}]));
+const years=Object.fromEntries(['yearNavHome','yearNavSalary','yearNavRaises','yearNavCompany'].map(id=>[id,{}]));
 const mk=()=>({classList:{toggle(){},contains(){return false}},dataset:{}});
 const ctx={
  MF_VERSION:release,console,performance:{now:()=>0},scrollTo(){},
@@ -22,6 +22,7 @@ const ctx={
  S:{selectedYear:2026},
  render(){legacy++;ctx.document.documentElement.dataset.appVersion='old'},show(){},
  renderSalaryLocal37(){salary++},
+ renderRaise24(){raises++},
  renderForecast26(){forecast++},
  renderAccounting50(){accounting++},
  renderBusinessPlus44(){business++},
@@ -32,7 +33,8 @@ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(src,ctx);
 assert.ok(ready,'Kernel nie instaluje się po finance-modules-ready');
 ready();
 
-ctx.show('salary');assert.equal(salary,1);assert.equal(legacy,0);
+ctx.show('salary');assert.equal(salary,1);assert.equal(raises,0);assert.equal(legacy,0);
+ctx.show('raises');assert.equal(raises,1);assert.equal(salary,1);assert.equal(legacy,0);
 ctx.show('accounting');assert.equal(accounting,1);assert.equal(legacy,0);
 ctx.show('businessplus');assert.equal(business,1);assert.equal(legacy,0);
 ctx.show('loans');assert.equal(loans,1);assert.equal(legacy,0);

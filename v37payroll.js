@@ -67,7 +67,6 @@ function renderSalaryLocal37(){
   try{if(typeof months==='function')months(p)}catch(e2){console.error('Etat fallback months',e2)}
  }
  try{window.renderSalary23?.(p)}catch(e){console.error('Etat local 23',e)}
- try{window.renderRaise24?.(p)}catch(e){console.error('Etat local 24',e)}
  if(extended)try{render(p)}catch(e){console.error('Etat local payroll',e)}
  try{window.renderSalaryPeriod61?.(p)}catch(e){console.error('Etat okres pracy',e)}
 }

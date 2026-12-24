@@ -8,7 +8,7 @@ const monthKey=(y,m)=>y+'-'+String(m+1).padStart(2,'0'),parse=k=>{let [y,m]=Stri
 const current=()=>monthKey(new Date().getFullYear(),new Date().getMonth());
 const sum=(a,f)=>R(a.reduce((s,x)=>s+N(f(x)),0)),mean=a=>a.length?sum(a,x=>x)/a.length:0;
 const cfgFor=y=>{let all=S.finance?.taxByYear||{},keys=Object.keys(all).filter(k=>+k<=y).sort(),x=all[y]||all[keys.at(-1)]||S.settings;return{threshold:P(x.threshold)||120000,kup:P(x.kup),reduction:P(x.reduction)}};
-let host=null,preset=null,draft=null,source=null,cacheKey='',collapsed=true,active='sim',last=null,timer;
+let host=null,preset=null,draft=null,source=null,cacheKey='',active='sim',last=null,timer;
 function stored(){return S.finance?.raise66||{}}
 function reference(p){
  const a=p?.rows||[],raw=S.years?.[S.selectedYear]?.salary||[];
@@ -67,10 +67,10 @@ function results(){let h=G('r66result');if(!h)return;W.mfDebtCharts65?.reset();i
  W.mfDebtCharts65?.mount(h)
 }
 function update(){clearTimeout(timer);draft=read();results()}
-function renderBody(){if(!host)return;host.innerHTML='<section class="card raiseCard24 r66"><div class="title"><span>Centrum wynagrodzenia</span><button class="btn" onclick="toggleRaise24()">'+(collapsed?'▾ Rozwiń':'▴ Zwiń')+'</button></div>'+(collapsed?'<p class="muted">Symulator podwyżki i negocjacji, porównanie wynagrodzeń oraz skutków podatkowych.</p>':'<div class="r66tabs">'+[['sim','Symulator'],['tax','Etat + JDG'],['compare','Warianty'],['long','Wieloletnia prognoza'],['history','Historia']].map(([k,t])=>'<button class="btn '+(active===k?'primary':'')+'" onclick="mfRaise66.tab(\''+k+'\')">'+t+'</button>').join('')+'</div>'+controls(draft)+'<div id="r66result"></div>')+'</section>';
- if(collapsed)return;host.querySelectorAll('input,select').forEach(el=>{el.addEventListener('change',update);if(el.type==='number')el.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(update,250)})});results()}
-function render24(p){let sec=G('salary'),anchor=G('salaryDeep23')||sec;if(!anchor)return;host=G('salaryRaise24');if(!host){host=document.createElement('div');host.id='salaryRaise24';anchor.appendChild(host)}preset=p||preset||null;source=reference(preset);if(!draft||cacheKey!==String(S.selectedYear)){draft=clean(defaults(source));cacheKey=String(S.selectedYear);collapsed=stored().collapsed??S.finance?.raiseCollapsed??true}renderBody()}
+function renderBody(){if(!host)return;host.innerHTML='<section class="card raiseCard24 r66"><div class="r66tabs">'+[['sim','Symulator'],['tax','Etat + JDG'],['compare','Warianty'],['long','Wieloletnia prognoza'],['history','Historia']].map(([k,t])=>'<button class="btn '+(active===k?'primary':'')+'" onclick="mfRaise66.tab(\''+k+'\')">'+t+'</button>').join('')+'</div>'+controls(draft)+'<div id="r66result"></div></section>';
+ host.querySelectorAll('input,select').forEach(el=>{el.addEventListener('change',update);if(el.type==='number')el.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(update,250)})});results()}
+function render24(p){host=G('salaryRaise24');if(!host||!G('raises')?.contains(host))return;clearTimeout(timer);if(draft&&cacheKey===String(S.selectedYear))draft=read();preset=p||null;source=reference(preset);if(!draft||cacheKey!==String(S.selectedYear)){draft=clean(defaults(source));cacheKey=String(S.selectedYear)}renderBody()}
 function state(){S.finance||={};return S.finance.raise66||=( {scenarios:[]} )}
-W.renderRaise24=render24;W.toggleRaise24=function(){if(!collapsed)draft=read();collapsed=!collapsed;state().collapsed=collapsed;save();renderBody()};
+W.renderRaise24=render24;
 W.mfRaise66={calculate,clean,reference,solve,update,tab(k){draft=read();active=k;renderBody()},saveDraft(){draft=read();state().draft={...draft};save();results()},saveScenario(){draft=read();let name=prompt('Nazwa wariantu','Podwyżka '+draft.value);if(!name?.trim())return;let c=state();c.scenarios||=[];c.scenarios.push({name:name.trim(),draft:{...draft}});save();active='compare';renderBody()},load(i){const x=stored().scenarios?.[i];if(x){draft=clean(x.draft);active='sim';renderBody()}},remove(i){if(confirm('Usunąć zapisany wariant symulacji?')){state().scenarios.splice(i,1);save();results()}},resetBase(){draft={...draft,regular:source.regular,fixed:source.fixed};renderBody()},debt(){update();if(!last)return;let v=Math.max(0,last.first?.delta||0),p=prompt('Jaki procent pierwszego miesięcznego wzrostu netto przeznaczyć na symulację nadpłaty? 0–100','50');if(p===null)return;W.mfDebt64?.openRaiseScenario?.(R(v*Math.min(100,P(p))/100),draft.start)},lab(){update();if(!last)return;W.mfLab55?.openRaiseScenario?.(last.next12.gain/12)}};
 })();

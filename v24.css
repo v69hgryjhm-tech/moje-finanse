@@ -25,3 +25,5 @@
 .r66 .d65pick input,.r66 .d65pan input{width:auto;min-width:0;flex:1;accent-color:#23836b;margin:5px 0;padding:0}
 .r66 .d65hint{font-size:10px;color:#758799;margin:8px 0 0}
 @media(max-width:480px){.r66 .d65chart{padding:10px 8px}.r66 .d65top strong{flex-basis:100%}.r66 .d65values b{font-size:13px}.r66 .d65values{gap:7px 14px}.r66 .d65axis{font-size:10px}}
+
+@media(max-width:560px){.nav button[data-v]{padding-inline:1px}.nav button[data-v="raises"]>span{white-space:nowrap}}
