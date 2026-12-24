@@ -27,3 +27,5 @@
 @media(max-width:480px){.r66 .d65chart{padding:10px 8px}.r66 .d65top strong{flex-basis:100%}.r66 .d65values b{font-size:13px}.r66 .d65values{gap:7px 14px}.r66 .d65axis{font-size:10px}}
 
 @media(max-width:560px){.nav button[data-v]{padding-inline:1px}.nav button[data-v="raises"]>span{white-space:nowrap}}
+
+.r66form label[hidden]{display:none!important}.r66form input[readonly]{background:#e8f1f8;color:#244563;font-weight:600}

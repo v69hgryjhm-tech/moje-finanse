@@ -67,6 +67,6 @@ assert.ok(release);
 assert.ok(fs.readFileSync('fresh-260.html','utf8').includes('Moje Finanse '+release));
 assert.match(fs.readFileSync('v43boot.js','utf8'),/window\.MF_VERSION/);
 assert.match(html,/v64debt\.js\?v=51100/);
-assert.match(JSON.parse(fs.readFileSync('manifest.json','utf8')).start_url,/v=51101/);
+assert.match(JSON.parse(fs.readFileSync('manifest.json','utf8')).start_url,/v=51102/);
 console.log('PASS — karta i prognoza netto bez VAT, mieszane stawki, zero, brutto, wynik po kosztach oraz wersja/cache.');
 
